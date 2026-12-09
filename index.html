@@ -225,10 +225,8 @@ nav button{position:relative}
 .post-head .who{flex:1;min-width:0;line-height:1.25}
 .post-head .x{background:transparent;color:var(--muted);min-height:36px;padding:6px 10px;font-size:20px}
 .post-media{position:relative;isolation:isolate;aspect-ratio:4/5;overflow:hidden;background:#14171B;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.post-media.map-only{aspect-ratio:4/3}
 .post-media.compact{aspect-ratio:auto;min-height:132px}
-.post-slides{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.post-slides::-webkit-scrollbar{display:none}
-.post-slide{position:relative;flex:0 0 100%;height:100%;scroll-snap-align:center;scroll-snap-stop:always}
 .post-photo{display:block;width:100%;height:100%;object-fit:cover;background:var(--seg-off)}
 .post-route{position:absolute;inset:0;background:#14171B;color:#F2F5F7;cursor:pointer}
 .post-route:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
@@ -236,6 +234,10 @@ nav button{position:relative}
 .post-route .psvg{position:absolute;inset:0;width:100%;height:100%;padding:10% 9% 30%;pointer-events:none}
 .post-route .psvg path{fill:none;stroke:#B6F04A;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .post-route.map-ready .psvg{display:none}
+.route-sheet-map{position:relative;height:56vh;border-radius:12px;overflow:hidden;background:#14171B}
+.route-sheet-map .psvg{position:absolute;inset:0;width:100%;height:100%;padding:8%;z-index:450;pointer-events:none}
+.route-sheet-map .psvg path{fill:none;stroke:#B6F04A;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.leg-dot{display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25);margin-right:5px;vertical-align:-1px}
 .post-media .leaflet-control-attribution{font-size:9px;line-height:1.4;padding:1px 5px;background:rgba(255,255,255,.7);color:#333;border-radius:0 0 6px 0}
 .post-media .leaflet-control-attribution a{color:#333}
 .post-stats{position:absolute;left:0;right:0;bottom:0;z-index:500;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;
@@ -245,14 +247,19 @@ nav button{position:relative}
 .post-stats .km small{font-size:16px;font-weight:600;margin-left:3px;color:#C2CAD2}
 .post-stats .meta{font-size:13px;line-height:1.4;color:#C2CAD2;text-align:right}
 .post-stats .meta b{color:#F2F5F7;font-weight:600}
-.post-count{position:absolute;top:12px;right:12px;z-index:600;padding:3px 9px;border-radius:999px;background:rgba(10,12,14,.66);color:#fff;font-size:12px;font-weight:600;pointer-events:none}
-.route-sheet-map{position:relative;height:56vh;border-radius:12px;overflow:hidden;background:#14171B}
-.route-sheet-map .psvg{position:absolute;inset:0;width:100%;height:100%;padding:8%;z-index:450;pointer-events:none}
-.route-sheet-map .psvg path{fill:none;stroke:#B6F04A;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.leg-dot{display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25);margin-right:5px;vertical-align:-1px}
-.post-dots{display:flex;justify-content:center;gap:5px;padding:10px 0 0}
-.post-dots i{width:6px;height:6px;border-radius:50%;background:var(--line);transition:background .2s}
-.post-dots i.on{background:var(--accent-txt)}
+.post-trip{display:flex;align-items:center;gap:12px;padding:10px 14px 0}
+.post-trip .num{font-size:26px;line-height:1}
+.post-trip .num small{font:600 14px var(--body);color:var(--muted)}
+.post-trip .dur{color:var(--muted);font-size:14px}
+.post-trip button{margin-left:auto;min-height:40px;padding:8px 14px;font-size:14px}
+.com-top .com-pub{min-height:40px;padding:6px 14px 6px 10px;border-radius:999px;font-size:14px;gap:4px;background:var(--accent);color:var(--accent-ink)}
+.com-top .com-pub svg,.post-head .more svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+.com-local{display:flex;align-items:center;gap:8px;margin:-4px 0 0;font-size:13px;color:var(--muted)}
+.com-local::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--haz)}
+.post-head .more{background:transparent;color:var(--muted);min-height:40px;width:40px;padding:0;border-radius:50%}
+.post-head .more svg{fill:currentColor;stroke:none}
+.route-opt{display:flex;align-items:center;gap:10px;font-weight:600}
+.route-opt input{width:22px;height:22px;min-height:0;accent-color:var(--accent-txt)}
 .post-heart{position:absolute;left:50%;top:50%;z-index:700;width:96px;height:96px;margin:-48px 0 0 -48px;color:#fff;pointer-events:none;
   filter:drop-shadow(0 4px 14px rgba(0,0,0,.45));animation:post-heart .9s ease-out forwards}
 .post-heart svg{width:100%;height:100%;fill:currentColor;stroke:none}
@@ -977,6 +984,8 @@ let comMe = (() => { try { return localStorage.getItem(PROFILE_KEY) || 'teste-a'
 let com = { view: 'feed', other: null, draft: null };      // view: feed | novo | inbox | chat
 let comProfiles = [], comToken = 0;
 const IC = {
+  plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  more: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
   heart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>',
   msg: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
   send: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>'
@@ -1024,17 +1033,15 @@ function postMediaHTML(post) {
   const has = t?.route?.length > 1;
   const photo = post.photoId ? `<img class="post-photo" data-photo="${esc(post.photoId)}" alt="Foto de ${name}">`
     : post.photoSrc ? `<img class="post-photo" src="${post.photoSrc}" alt="Foto escolhida">` : '';
-  if (!photo && !t) return '';
-  if (!photo && !has) return `<div class="post-media compact" data-media="${id}">${postStatsHTML(t)}</div>`;
-  const slides = [];
-  if (photo) slides.push(photo + (t && !has ? postStatsHTML(t) : ''));
-  if (has) slides.push(`<div class="post-route" data-route="${id}" role="button" tabindex="0" aria-label="Abrir no mapa o trajeto de ${fmt(t.km, 2)} km">
-      <div class="pmap" data-pmap="${id}"></div>${routeSVG(t.route, t.breaks).replace('<svg ', '<svg class="psvg" preserveAspectRatio="xMidYMid meet" ')}${postStatsHTML(t)}</div>`);
-  const n = slides.length;
-  return `<div class="post-media" data-media="${id}">
-    ${n > 1 ? `<span class="post-count">1/${n}</span>` : ''}
-    <div class="post-slides">${slides.map(x => `<div class="post-slide">${x}</div>`).join('')}</div>
-  </div>${n > 1 ? `<div class="post-dots" aria-hidden="true">${slides.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div>` : ''}`;
+  // Foto + rolê: a foto é a capa e, abaixo, distância, duração e "Ver trajeto".
+  if (photo) return `<div class="post-media" data-media="${id}">${photo}</div>${t ? `<div class="post-trip">
+      <span class="num">${fmt(t.km, 2)}<small> km</small></span>${t.movingSec ? `<span class="dur">${durMin(t.movingSec)}</span>` : ''}
+      ${has ? `<button type="button" class="ghost" data-seeroute="${id}">Ver trajeto</button>` : ''}</div>` : ''}`;
+  if (!t) return '';
+  if (!has) return `<div class="post-media compact" data-media="${id}">${postStatsHTML(t)}</div>`;
+  // Só rolê: miniatura com ruas e a linha verde; sem mapa, fica o desenho e os números.
+  return `<div class="post-media map-only" data-media="${id}"><div class="post-route" data-route="${id}" role="button" tabindex="0" aria-label="Ver trajeto de ${fmt(t.km, 2)} km">
+      <div class="pmap" data-pmap="${id}"></div>${routeSVG(t.route, t.breaks).replace('<svg ', '<svg class="psvg" preserveAspectRatio="xMidYMid meet" ')}${postStatsHTML(t)}</div></div>`;
 }
 // Trajeto, início (verde) e fim (vermelho) num mapa Leaflet. Usado no card e no mapa em tela cheia.
 function addTripLayers(m, trip, padBottom) {
@@ -1046,11 +1053,11 @@ function addTripLayers(m, trip, padBottom) {
 function createPostMap(el, trip) {
   el.classList.toggle('map-dark', isDark());
   const m = L.map(el, { zoomControl: false, attributionControl: false, dragging: false, touchZoom: false, doubleClickZoom: false,
-    scrollWheelZoom: false, boxZoom: false, keyboard: false, tap: false, zoomSnap: 0.25, fadeAnimation: false });
+    scrollWheelZoom: false, boxZoom: false, keyboard: false, tap: false, zoomSnap: 0.25, fadeAnimation: false, zoomAnimation: false });
   L.control.attribution({ position: 'topleft', prefix: false }).addAttribution('© OpenStreetMap').addTo(m);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 })
-    .on('load', () => el.closest('.post-route')?.classList.add('map-ready')).addTo(m);
-  addTripLayers(m, trip, 104);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(m);
+  addTripLayers(m, trip, 92);
+  el.closest('.post-route')?.classList.add('map-ready');   // a linha do Leaflet já aparece, com ou sem as ruas
   feedMaps.push(m);
 }
 function clearPostMaps() {
@@ -1080,13 +1087,8 @@ function bindPostMedia(root) {
     md.querySelectorAll('[data-route]').forEach(r => r.onkeydown = e => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPostRoute(r.dataset.route); }
     });
-    const sl = md.querySelector('.post-slides'), count = md.querySelector('.post-count'), dots = md.nextElementSibling?.classList.contains('post-dots') ? md.nextElementSibling : null;
-    if (sl && count) sl.addEventListener('scroll', () => {
-      const i = Math.round(sl.scrollLeft / Math.max(1, sl.clientWidth)), n = sl.children.length;
-      count.textContent = `${Math.min(n, i + 1)}/${n}`;
-      dots?.querySelectorAll('i').forEach((d, k) => d.classList.toggle('on', k === i));
-    }, { passive: true });
   });
+  root.querySelectorAll('[data-seeroute]').forEach(b => b.onclick = () => openPostRoute(b.dataset.seeroute));
 }
 // Toque duplo: o coração aparece e curte (nunca descurte, como nos apps de fotos).
 function heartTap(md) {
@@ -1102,32 +1104,30 @@ function postHTML(post, { preview = false } = {}) {
   const a = post.author, mine = post.authorId === comMe;
   return `<article class="panel post" data-post="${esc(post.id)}">
     <div class="post-head">${avatarHTML(a)}<div class="who">${nameHTML(a)}<div class="small muted">${preview ? 'prévia' : ago(post.createdAt)}</div></div>
-      ${mine && !preview ? `<button type="button" class="x" data-delpost="${esc(post.id)}" aria-label="Apagar post">×</button>` : ''}</div>
+      ${mine && !preview ? `<button type="button" class="more" data-postmenu="${esc(post.id)}" aria-label="Opções do post">${IC.more}</button>` : ''}</div>
     ${postMediaHTML(post)}
     <div class="post-acts">
-      <button type="button" class="like" ${preview ? 'disabled' : `data-like="${esc(post.id)}"`} aria-pressed="${!!post.likedByMe}" aria-label="Curtir">${IC.heart}<span class="n">${post.likeCount || 0}</span></button>
+      <button type="button" class="like" ${preview ? 'disabled' : `data-like="${esc(post.id)}"`} aria-pressed="${!!post.likedByMe}" aria-label="Curtir. Toque duplo na foto ou no mapa também curte">${IC.heart}<span class="n">${post.likeCount || 0}</span></button>
       ${!mine && !preview ? `<button type="button" data-dm="${esc(post.authorId)}">${IC.msg}Mensagem</button>` : ''}
     </div>
     <p class="post-cap">${post.caption ? `<strong>${esc(a.name)}</strong> ${esc(post.caption)}` : ''}</p>
   </article>`;
 }
+// Topo simples: título, Publicar e Mensagens. O seletor de perfil de teste fica em Ajustes → Área de testes.
 function comHeader(title, back) {
-  const me = profOf(comMe);
-  return `<header class="row between" style="flex-wrap:nowrap">
+  return `<header class="row between com-top" style="flex-wrap:nowrap">
     ${back ? `<button type="button" class="back" id="comBack">‹ ${back}</button>` : `<h1>${title}</h1>`}
-    <div class="row" style="gap:8px;flex-wrap:nowrap">
-      <button type="button" class="chip" id="comProfile" aria-label="Trocar perfil de teste">${avatarHTML(me, 30)}${esc(me.name)} ▾</button>
-      ${com.view === 'feed' ? `<button type="button" class="iconbtn" id="comInbox" aria-label="Mensagens">${IC.send}<span class="badge" id="comUnread" hidden></span></button>` : ''}
-    </div></header>`;
+    ${com.view === 'feed' ? `<div class="row" style="gap:8px;flex-wrap:nowrap">
+      <button type="button" class="com-pub" id="comNew">${IC.plus}Publicar</button>
+      <button type="button" class="iconbtn" id="comInbox" aria-label="Mensagens">${IC.send}<span class="badge" id="comUnread" hidden></span></button>
+    </div>` : ''}</header>`;
 }
-
 async function viewComFeed() {
   const posts = await CS.listFeed({ viewerId: comMe });
   return `${comHeader('Comunidade')}
-  <p class="note" style="margin:0">Modo de teste: posts, curtidas e mensagens ficam só neste aparelho. Troque o perfil no botão acima para ver o outro lado.</p>
-  <button class="primary block" id="comNew">+ Publicar</button>
+  <p class="com-local">Teste: publicações só neste aparelho</p>
   ${posts.length ? posts.map(p => postHTML(p)).join('')
-    : `<section class="panel"><div class="empty"><strong>Nenhum post ainda</strong><span class="small muted">Publique um rolê do seu histórico, uma foto ou os dois. Suas viagens só aparecem aqui quando você publicar.</span></div></section>`}`;
+    : `<section class="panel"><div class="empty"><strong>Nenhum post ainda</strong><span class="small muted">Toque em Publicar para mostrar um rolê do seu histórico, uma foto ou os dois. Suas viagens só aparecem aqui quando você publicar.</span></div></section>`}`;
 }
 function viewComNew() {
   const d = com.draft, trips = [...S.trips].sort((a, b) => b.start - a.start).slice(0, 30);
@@ -1141,6 +1141,10 @@ function viewComNew() {
       ${trips.map(t => row(t.id, `${routeSVG(t.route)}<span><span class="num" style="font-size:20px">${fmt(t.km, 2)} km</span><br><span class="small muted">${dia(t.start)} · ${hora(t.start)}${t.movingSec ? ` · ${durMin(t.movingSec)}` : ''}</span></span>`)).join('')}
     </div>
     ${trips.length ? '' : '<span class="small muted">Você ainda não tem viagens salvas. Dá para publicar só uma foto.</span>'}
+    <div id="comRouteOpt" ${d.tripId ? '' : 'hidden'}>
+      <label class="route-opt"><input type="checkbox" id="comIncRoute" ${d.includeRoute !== false ? 'checked' : ''}>Incluir o trajeto no mapa</label>
+      <span class="small muted">Sem o trajeto, o post mostra só a distância e a duração.</span>
+    </div>
     <span class="label">Foto</span>
     <div class="photo-pick">
       ${d.photoSrc ? `<img src="${d.photoSrc}" alt="Foto escolhida">` : ''}
@@ -1156,11 +1160,18 @@ function viewComNew() {
   <button class="primary block go" id="comPublish" ${d.tripId || d.photo ? '' : 'disabled'}>Publicar</button>
   <p class="small muted" style="margin:0;text-align:center">Só este post vai para a Comunidade. O histórico de viagens continua separado.</p>`;
 }
+// Viagem do rascunho como vai para o post: sem os pontos do GPS se a pessoa tirou o trajeto.
+function draftTrip(d) {
+  const t = d.tripId && S.trips.find(x => x.id === d.tripId); if (!t) return null;
+  const snap = tripSnapshot(t);
+  if (d.includeRoute === false) { snap.route = []; delete snap.breaks; }
+  return snap;
+}
 function draftPreview() {
   const d = com.draft, t = d.tripId && S.trips.find(x => x.id === d.tripId);
   if (!t && !d.photo) return '<div class="panel empty muted small">Escolha uma viagem, uma foto ou os dois para ver a prévia.</div>';
   return postHTML({ id: 'preview', authorId: comMe, author: profOf(comMe), caption: d.caption.trim(), createdAt: Date.now(),
-    photoSrc: d.photoSrc, trip: t ? tripSnapshot(t) : null, likeCount: 0 }, { preview: true });
+    photoSrc: d.photoSrc, trip: t ? draftTrip(d) : null, likeCount: 0 }, { preview: true });
 }
 async function viewComInbox() {
   const convs = await CS.listConversations(comMe), others = comProfiles.filter(p => p.id !== comMe);
@@ -1221,9 +1232,9 @@ function profileSheet() {
     ${comProfiles.map(p => `<button type="button" class="${p.id === comMe ? 'primary' : 'ghost'} block" data-me="${esc(p.id)}" style="justify-content:flex-start">${avatarHTML(p, 30)}${esc(p.name)} <span class="small" style="opacity:.75">@${esc(p.handle || p.id)} · teste</span>${p.id === comMe ? ' ✓' : ''}</button>`).join('')}
     <button type="button" class="linkbtn block" data-clear>Apagar posts, curtidas e mensagens de teste</button>`,
     (el, close) => {
-      el.querySelectorAll('[data-me]').forEach(b => b.onclick = () => { setMe(b.dataset.me); close(); if (com.view === 'novo') com.view = 'feed'; fillCommunity(); toast(`Agora você é ${profOf(comMe).name}`); });
+      el.querySelectorAll('[data-me]').forEach(b => b.onclick = () => { setMe(b.dataset.me); close(); if (com.view === 'novo') com.view = 'feed'; tab === 'comunidade' ? fillCommunity() : render(); toast(`Agora você é ${profOf(comMe).name}`); });
       el.querySelector('[data-clear]').onclick = () => { close(); askConfirm('Apagar dados de teste?', 'Some com todos os posts, fotos, curtidas e mensagens da Comunidade deste aparelho. Viagens, recargas e ajustes não mudam.', 'Apagar',
-        () => CS.clearAll().then(() => { com = { view: 'feed', other: null, draft: null }; fillCommunity(); toast('Dados de teste apagados'); })); };
+        () => CS.clearAll().then(() => { com = { view: 'feed', other: null, draft: null }; tab === 'comunidade' ? fillCommunity() : render(); toast('Dados de teste apagados'); })); };
     });
 }
 function routeMapSheet(trip) {
@@ -1232,27 +1243,27 @@ function routeMapSheet(trip) {
       <button class="ghost" data-x style="min-height:40px">Fechar</button></div>
     <div id="postMap" class="route-sheet-map">${routeSVG(trip.route, trip.breaks).replace('<svg ', '<svg class="psvg" ')}</div>
     <div class="row small muted" style="gap:14px"><span><i class="leg-dot" style="background:#22C55E"></i>Início</span><span><i class="leg-dot" style="background:#EF4444"></i>Fim</span>${trip.breaks?.some(b => b[1] === 'gps') ? '<span>┄ trecho estimado</span>' : ''}</div>`, (el, close) => {
-    let m = null; const done = () => { try { m?.remove(); } catch (e) {} close(); };
+    let m = null; const done = () => { try { m?.remove(); } catch (e) {} m = null; close(); };
     el.querySelector('[data-x]').onclick = done;
     loadLeaflet().then(() => {
       const box = el.querySelector('#postMap'); if (!box || !document.body.contains(box)) return;
       box.classList.toggle('map-dark', isDark());
       m = L.map(box, { attributionControl: true, zoomSnap: 0.25 });
       // O desenho do trajeto fica por baixo até as ruas carregarem (sem internet, continua visível).
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' })
-        .on('load', () => box.querySelector('.psvg')?.remove()).addTo(m);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
       addTripLayers(m, trip, 28);
-      setTimeout(() => { if (!m) return; m.invalidateSize(); m.fitBounds(L.latLngBounds(trip.route), { padding: [28, 28], maxZoom: 16 }); }, 250);
+      box.querySelector('.psvg')?.remove();             // a linha do Leaflet assume, com ou sem as ruas
+      const mine = m;
+      setTimeout(() => { if (m !== mine || !box.isConnected) return; m.invalidateSize(); m.fitBounds(L.latLngBounds(trip.route), { padding: [28, 28], maxZoom: 16, animate: false }); }, 250);
     }).catch(() => {});                                   // sem o mapa: fica o desenho do trajeto
     el.parentElement.onclick = e => { if (e.target === el.parentElement) done(); };
   });
 }
 function bindCommunity(app) {
   const on = (sel, fn) => { const el = app.querySelector(sel); if (el) el.onclick = fn; };
-  on('#comProfile', profileSheet);
   on('#comInbox', () => comGo('inbox'));
   on('#comBack', () => comGo(com.view === 'chat' ? 'inbox' : 'feed'));
-  on('#comNew', () => comGo('novo', { draft: { tripId: null, photo: null, photoSrc: null, caption: '' } }));
+  on('#comNew', () => comGo('novo', { draft: { tripId: null, photo: null, photoSrc: null, caption: '', includeRoute: true } }));
   app.querySelectorAll('[data-photo]').forEach(img => CS.photoUrl(img.dataset.photo).then(u => { if (u) img.src = u; }).catch(() => {}));
   bindPostMedia(app); initPostMaps(app);
   // Curtir: muda na hora e depois confirma o total guardado.
@@ -1264,8 +1275,13 @@ function bindCommunity(app) {
   });
   app.querySelectorAll('[data-dm]').forEach(b => b.onclick = () => comGo('chat', { other: b.dataset.dm }));
   app.querySelectorAll('[data-chat]').forEach(b => b.onclick = () => comGo('chat', { other: b.dataset.chat }));
-  app.querySelectorAll('[data-delpost]').forEach(b => b.onclick = () => askConfirm('Apagar post?', 'Ele sai da Comunidade. A viagem continua no seu histórico.', 'Apagar',
-    () => CS.deletePost(b.dataset.delpost, comMe).then(() => { fillCommunity(); toast('Post apagado'); }).catch(e => toast(e.message))));
+  app.querySelectorAll('[data-postmenu]').forEach(b => b.onclick = () => sheet(`<h2>Opções do post</h2>
+      <button type="button" class="danger block" data-del>Apagar post</button><button type="button" class="ghost block" data-x>Cancelar</button>`,
+    (el, close) => {
+      el.querySelector('[data-x]').onclick = close;
+      el.querySelector('[data-del]').onclick = () => { close(); askConfirm('Apagar post?', 'Ele sai da Comunidade. A viagem continua no seu histórico.', 'Apagar',
+        () => CS.deletePost(b.dataset.postmenu, comMe).then(() => { fillCommunity(); toast('Post apagado'); }).catch(e => toast(e.message))); };
+    }));
 
   // Novo post
   const d = com.draft, refresh = (onlyCaption) => {
@@ -1274,7 +1290,10 @@ function bindCommunity(app) {
     else if (pv) { clearPostMaps(); pv.innerHTML = draftPreview(); bindPostMedia(pv); initPostMaps(pv); }
     const pb = $('#comPublish'); if (pb) pb.disabled = !(d.tripId || d.photo);
   };
-  app.querySelectorAll('[name="comTrip"]').forEach(r => r.onchange = () => { d.tripId = r.value ? +r.value : null; refresh(); });
+  app.querySelectorAll('[name="comTrip"]').forEach(r => r.onchange = () => {
+    d.tripId = r.value ? +r.value : null; const o = $('#comRouteOpt'); if (o) o.hidden = !d.tripId; refresh();
+  });
+  const inc = $('#comIncRoute'); if (inc) inc.onchange = () => { d.includeRoute = inc.checked; refresh(); };
   const cap = $('#comCaption'); if (cap) cap.oninput = () => { d.caption = cap.value; refresh(true); };
   const ph = $('#comPhoto'); if (ph) ph.onchange = () => {
     const f = ph.files[0]; if (!f) return;
@@ -1286,7 +1305,7 @@ function bindCommunity(app) {
     const t = d.tripId && S.trips.find(x => x.id === d.tripId);
     if (!t && !d.photo) { toast('Escolha uma viagem ou uma foto'); return; }
     e.currentTarget.disabled = true;
-    CS.createPost({ authorId: comMe, caption: d.caption.trim(), photo: d.photo, trip: t ? tripSnapshot(t) : null })
+    CS.createPost({ authorId: comMe, caption: d.caption.trim(), photo: d.photo, trip: t ? draftTrip(d) : null })
       .then(() => { if (d.photoSrc) URL.revokeObjectURL(d.photoSrc); com.draft = null; comGo('feed'); toast('Publicado na Comunidade'); })
       .catch(err => { toast(err.message || 'Não consegui publicar'); const pb = $('#comPublish'); if (pb) pb.disabled = false; });
   });
@@ -1704,6 +1723,12 @@ function viewSettings() {
   </section>
   ${accountPanel()}
   <section class="panel">
+    <h2>Área de testes</h2>
+    <div class="row between"><span class="muted">Perfil da Comunidade</span><strong id="testProfile">${esc(profOf(comMe).name)}</strong></div>
+    <p class="small muted" style="margin:0">Use Piloto A e Piloto B no mesmo iPhone para testar publicar, curtir e conversar. Os posts de teste ficam só neste aparelho.</p>
+    <button class="ghost block" id="testProfileBtn">Trocar perfil de teste</button>
+  </section>
+  <section class="panel">
     <h2>Sobre o Moto KM</h2>
     <div class="row between"><span class="muted">Versão${NATIVE ? ' (build)' : ''}</span><strong class="num" style="font-size:22px" id="ver">${versionText()}</strong></div>
     <button class="ghost block" id="copyVer">Copiar versão para relatar um problema</button>
@@ -1915,6 +1940,11 @@ function bind() {
   app.querySelectorAll('[data-tema]').forEach(b => b.onclick = () => {
     S.settings.tema = b.dataset.tema; save(); render();
   });
+  if ($('#testProfileBtn')) {
+    const loadProfiles = () => comProfiles.length ? Promise.resolve() : CS.listProfiles().then(ps => { comProfiles = ps; });
+    loadProfiles().then(() => { const t = $('#testProfile'); if (t) t.textContent = profOf(comMe).name; }).catch(() => {});
+    $('#testProfileBtn').onclick = () => loadProfiles().then(profileSheet).catch(() => toast('Não consegui abrir os perfis de teste'));
+  }
   $('#logout') && ($('#logout').onclick = () => askConfirm('Sair da conta?', 'Suas viagens, recargas e ajustes continuam salvos neste iPhone.', 'Sair',
     () => AuthStore.signOut().then(() => toast('Você saiu da conta'))));
   $('#copyVer') && ($('#copyVer').onclick = () => copyText(`Moto KM ${versionText()} · ${NATIVE ? 'app iPhone' : 'site (PWA)'} · ${navigator.userAgent}`));
