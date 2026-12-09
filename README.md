@@ -28,7 +28,7 @@ Login com e-mail e senha. O app pede login uma vez e fica conectado (sessão no 
 Criar conta pede **Nome**, e-mail e senha; entrar pede só e-mail e senha. O nome fica na tabela `public.profiles` do Supabase (uma linha por conta, `id` = id do usuário) e aparece nas publicações da Comunidade. O e-mail não vai para essa tabela: aparece só em Ajustes → Conta. Em Ajustes → Conta: **Editar perfil** (ou **Completar perfil**, para contas criadas antes, sem nome).
 
 - **Uma vez, no Supabase:** SQL Editor → New query → cole `supabase/migrations/20261209000000_profiles.sql` → Run. Cria a tabela (ou reaproveita uma `profiles` que já exista), as regras de segurança (RLS: quem está logado lê os nomes; cada um cria e edita só o próprio perfil), o gatilho que cria o perfil junto com a conta e as linhas das contas que já existem. Pode rodar de novo sem problema.
-- **Conferir a segurança:** `supabase/tests/profiles_rls.sql`, com os e-mails de duas contas de teste. Roda dentro de uma transação desfeita no fim, sem gravar nada, e mostra OK/FALHOU para "A edita o próprio", "A não edita o de B", "A lê o nome de B" e "sem login não lê".
+- **Conferir a segurança:** `supabase/tests/profiles_rls.sql`, com os e-mails de duas contas de teste. Troque `email_a` e `email_b` no topo e rode. Nada fica gravado; o resultado é uma tabela com OK/FALHOU (A edita o próprio, A não edita nem grava o de B, A lê o nome de B, sem login não lê, nenhuma política extra). Se os e-mails não existirem, ele avisa em vez de dar erro.
 - Antes de rodar o SQL, o app continua funcionando: o nome do cadastro fica nos dados da conta e aparece no app, mas "Editar perfil" avisa que o perfil ainda não está configurado no servidor.
 
 ## Comunidade (teste local)
