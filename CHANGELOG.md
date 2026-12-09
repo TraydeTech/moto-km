@@ -7,7 +7,7 @@ Mudanças relevantes do Moto KM. A versão pública fica no `package.json` e seg
 Próxima release sugerida: **1.2.0** (funcionalidades novas, compatíveis com os dados de antes).
 
 ### Novo
-- **Login** (Supabase): criar conta e entrar com e-mail e senha (entra direto, sem confirmar e-mail), "Esqueci minha senha" com link que abre o app para criar a nova senha, "Continuar com Apple" nativo no iPhone e "Continuar com Google" preparado (fica "em breve" até o Google ser ligado no Supabase). A sessão fica no Keychain do iPhone e é restaurada sem internet antes de qualquer tela: fecha, reabre ou reinicia o iPhone e continua logado. Tokens renovados sozinhos; queda de internet não desloga. "Sair" em Ajustes → Conta. Viagens, recargas e ajustes continuam só no aparelho e não são apagados ao entrar ou sair.
+- **Login** (Supabase) com e-mail e senha: criar conta (entra direto, sem confirmar e-mail), entrar e "Esqueci minha senha" com link que abre o app para criar a nova senha. A sessão fica no Keychain do iPhone e é restaurada sem internet antes de qualquer tela: fecha, reabre ou reinicia o iPhone e continua logado. Tokens renovados sozinhos; queda de internet não desloga. "Sair" em Ajustes → Conta. Viagens, recargas e ajustes continuam só no aparelho e não são apagados ao entrar ou sair.
 - **Comunidade** (teste local): feed com foto e/ou mapa do trajeto com a distância, publicar com prévia (viagem salva, foto da galeria ou os dois), curtir e descurtir, caixa de entrada e conversa direta. Dois perfis de demonstração (Piloto A e Piloto B, marcados como teste) com seletor para usar o mesmo iPhone como duas pessoas. Tudo fica só no aparelho, num armazenamento separado das viagens; o histórico só vai para o feed quando você publica.
 - Ajustes: **Aparência** com Claro, Escuro e Sistema (padrão). Em Sistema, acompanha o aparelho com o app aberto; no iPhone, a barra de status acompanha o tema.
 - Ajustes: **Sobre o Moto KM** com a versão (e o build no iPhone) e um botão para copiar ao relatar um problema.
@@ -23,7 +23,7 @@ Próxima release sugerida: **1.2.0** (funcionalidades novas, compatíveis com os
 - A lista de viagens mostra a hora de chegada em vez do tempo em movimento com cara de horário (#1).
 
 ### Interno
-- Login: telas usam só o `AuthStore` (`auth-store.js`, API Auth do Supabase sem biblioteca); chave publishable em `auth-config.js`. Plugin nativo `MotoAuth` no target App (Keychain, Sign in with Apple com nonce, `ASWebAuthenticationSession` para OAuth PKCE), registrado pelo `MotoBridgeViewController`. Capacidade Sign in with Apple em `App.entitlements` e esquema `br.motokm.app` para o retorno dos links.
+- Login: telas usam só o `AuthStore` (`auth-store.js`, API Auth do Supabase sem biblioteca); chave publishable em `auth-config.js`. Plugin nativo `MotoAuth` no target App guarda a sessão no Keychain, registrado pelo `MotoBridgeViewController`. Esquema `br.motokm.app` para o link de recuperação de senha. Apple e Google ficaram fora desta versão (sem capacidade Sign in with Apple: compila com o Team pessoal grátis).
 - Comunidade: as telas usam só o `CommunityStore` (`community-store.js`, IndexedDB `motokm-comunidade`), com funções assíncronas no formato de um banco (perfis, posts, fotos, curtidas, mensagens), para depois trocar por um banco online sem refazer as telas.
 - Versão única: `package.json` → `APP_VERSION` no `index.html` e `MARKETING_VERSION` no iOS (`npm run version:sync`); o build falha se divergirem.
 - Plugins `@capacitor/app` (versão e build instalados) e `@capacitor/status-bar`.

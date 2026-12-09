@@ -1,4 +1,4 @@
-/* Login do Moto KM (Supabase Auth), sem bibliotecas.
+/* Login do Moto KM (Supabase Auth, e-mail e senha), sem bibliotecas.
  *
  * Sessão como no Instagram: entra uma vez e fica logado.
  *  - A sessão (tokens) fica no Keychain do iPhone (plugin nativo MotoAuth). No site (PWA), no localStorage.
@@ -66,7 +66,6 @@
     signup_disabled: 'Novos cadastros estão desligados no momento.',
     over_request_rate_limit: 'Muitas tentativas. Espere um pouco e tente de novo.',
     over_email_send_rate_limit: 'Muitos e-mails enviados. Espere alguns minutos e tente de novo.',
-    provider_disabled: 'Esta forma de entrar ainda não está ligada.',
     same_password: 'A nova senha precisa ser diferente da atual.',
     flow_state_expired: 'O link expirou. Peça outro em "Esqueci minha senha".',
     flow_state_not_found: 'Este link já foi usado ou expirou. Peça outro.',
@@ -164,7 +163,7 @@
     return session;
   }
 
-  /* ---------- PKCE (Google e "Esqueci minha senha") ---------- */
+  /* ---------- PKCE (link de "Esqueci minha senha") ---------- */
   const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const randomString = (n = 48) => { const a = new Uint8Array(n); crypto.getRandomValues(a); return b64url(a); };
   async function sha256(str) {
@@ -208,7 +207,7 @@
   // Para onde o Supabase manda de volta: o app (esquema br.motokm.app) ou esta mesma página no site.
   const redirectUrl = () => NATIVE ? NATIVE_REDIRECT : location.origin + location.pathname;
 
-  // Recebe o retorno do Google ou do link "Esqueci minha senha" (…?code=…) e troca pelo login.
+  // Recebe o link de "Esqueci minha senha" (…?code=…) e troca pela sessão de recuperação.
   async function handleCallbackUrl(url) {
     let u; try { u = new URL(url); } catch (e) { return null; }
     const q = u.searchParams, h = new URLSearchParams(u.hash.replace(/^#/, ''));
@@ -226,17 +225,6 @@
     await store.remove('pkce');
     await setSession(toSession(d), p.kind === 'recovery' ? 'PASSWORD_RECOVERY' : 'SIGNED_IN');
     return p.kind;
-  }
-
-  /* ---------- Provedores ligados no Supabase ---------- */
-  function cachedProviders() { try { return JSON.parse(lsGet('providers')) || {}; } catch (e) { return {}; } }
-  async function providers() {
-    try {
-      const s = await api('/settings', { method: 'GET' });
-      const p = { google: !!s.external?.google, apple: !!s.external?.apple, email: !!s.external?.email, signup: !s.disable_signup };
-      lsSet('providers', JSON.stringify(p));
-      return p;
-    } catch (e) { return cachedProviders(); }
   }
 
   /* ---------- Início ---------- */
@@ -286,7 +274,6 @@
     get secureStorage() { return secure; },
     get redirectUrl() { return redirectUrl(); },
     init,
-    providers, cachedProviders,
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
 
     async signUp(email, password, name) {
@@ -303,40 +290,6 @@
       if (!password) throw fail('validation_failed', 'Digite a senha.');
       const d = await api('/token?grant_type=password', { body: { email, password } });
       return setSession(toSession(d), 'SIGNED_IN');
-    },
-    async signInWithApple() {
-      if (!NATIVE || !N) throw fail('apple_web', 'Entrar com Apple funciona no app do iPhone.');
-      const nonce = randomString(32);            // o app nativo manda o SHA-256 dele para a Apple
-      let r;
-      try { r = await N.signInWithApple({ nonce }); }
-      catch (e) {
-        if (e?.code === 'CANCELED') throw fail('canceled', '', { canceled: true });
-        if (missingPlugin(e)) throw fail('apple_missing', 'Este build do app não tem o login da Apple. Rode npm run ios:sync e compile de novo no Xcode.');
-        throw fail('apple_failed', 'A Apple não concluiu o login. Tente de novo.');
-      }
-      if (!r?.identityToken) throw fail('apple_failed', 'A Apple não devolveu o token. Tente de novo.');
-      const d = await api('/token?grant_type=id_token', { body: { provider: 'apple', id_token: r.identityToken, nonce } });
-      await setSession(toSession(d), 'SIGNED_IN');
-      // A Apple só manda o nome no primeiro login: guarda no perfil do Supabase.
-      const name = [r.givenName, r.familyName].filter(Boolean).join(' ').trim();
-      if (name && !session?.user?.user_metadata?.full_name) AuthStore.updateUser({ data: { full_name: name } }).catch(() => {});
-      return session;
-    },
-    async signInWithGoogle() {
-      const challenge = await newPkce('google');
-      const url = `${BASE}/authorize?provider=google&redirect_to=${encodeURIComponent(redirectUrl())}` +
-        `&code_challenge=${challenge}&code_challenge_method=s256`;
-      if (!NATIVE) { location.assign(url); return new Promise(() => {}); }
-      let r;
-      try { r = await N.openAuthSession({ url, callbackScheme: NATIVE_REDIRECT.split(':')[0] }); }
-      catch (e) {
-        await store.remove('pkce');
-        if (e?.code === 'CANCELED') throw fail('canceled', '', { canceled: true });
-        throw fail('google_failed', 'Não deu para abrir o login do Google. Tente de novo.');
-      }
-      const kind = await handleCallbackUrl(r?.url || '');
-      if (!kind) throw fail('google_failed', 'O Google não devolveu o login. Tente de novo.');
-      return session;
     },
     async resetPassword(email) {
       email = normEmail(email); check(email, null);

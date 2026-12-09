@@ -298,13 +298,6 @@ body.auth-mode main{padding-bottom:calc(32px + env(safe-area-inset-bottom,0px))}
 .auth-panel h1{font-size:32px}
 .auth-panel form{display:flex;flex-direction:column;gap:12px}
 button:disabled{opacity:.5;cursor:default}
-button.auth-apple{background:var(--fg);color:var(--bg)}
-button.auth-google{background:transparent;border:1px solid var(--line)}
-button.auth-apple svg,button.auth-google svg{width:20px;height:20px;flex:none}
-button.auth-apple svg{fill:currentColor}
-button.auth-google .soon{font-size:12px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 8px}
-.auth-or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px}
-.auth-or::before,.auth-or::after{content:"";flex:1;height:1px;background:var(--line)}
 button.link{background:transparent;min-height:40px;padding:6px;color:var(--accent-txt);font-weight:600;align-self:center}
 .auth-msg{margin:0;font-size:14px;font-weight:600;color:var(--low)}
 .auth-msg.ok{color:var(--ok)}
@@ -1559,9 +1552,7 @@ function viewSettings() {
 /* ---------- Login ---------- */
 // Entrar uma vez e continuar conectado. Os dados do app (viagens, recargas, ajustes) continuam só no aparelho:
 // entrar, sair ou trocar de conta não apaga nada.
-const authUI = { mode: 'entrar', msg: '', ok: false, email: '', busy: false, providers: AuthStore.cachedProviders() };
-const ICON_APPLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.37 12.6c-.02-2.2 1.8-3.26 1.88-3.31-1.03-1.5-2.62-1.7-3.18-1.73-1.35-.14-2.64.8-3.33.8-.69 0-1.75-.78-2.88-.76-1.48.02-2.85.86-3.61 2.19-1.54 2.67-.39 6.62 1.11 8.79.73 1.06 1.6 2.25 2.75 2.2 1.1-.04 1.52-.71 2.85-.71 1.33 0 1.71.71 2.88.69 1.19-.02 1.94-1.08 2.66-2.14.84-1.23 1.19-2.42 1.21-2.48-.03-.01-2.32-.89-2.34-3.54ZM14.18 6.13c.61-.74 1.02-1.76.91-2.78-.88.04-1.94.59-2.57 1.32-.56.65-1.06 1.69-.93 2.69.98.08 1.98-.5 2.59-1.23Z"/></svg>';
-const ICON_GOOGLE = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+const authUI = { mode: 'entrar', msg: '', ok: false, email: '', busy: false };
 
 // Mostra o login (ou nada, enquanto lê o Keychain) no lugar do app. Devolve true se tomou a tela.
 function renderAuthGate() {
@@ -1575,7 +1566,7 @@ function renderAuthGate() {
   return true;
 }
 function viewAuth() {
-  const m = authUI.mode, p = authUI.providers || {};
+  const m = authUI.mode;
   const titles = { entrar: 'Entrar', criar: 'Criar conta', esqueci: 'Esqueci minha senha', 'nova-senha': 'Nova senha' };
   const subs = {
     entrar: 'Entre uma vez e continue conectado. Suas viagens, recargas e ajustes continuam salvos neste iPhone.',
@@ -1586,22 +1577,18 @@ function viewAuth() {
   const field = (id, label, type, ac, extra = '') => `<div class="field"><label class="label" for="${id}">${label}</label>
     <input id="${id}" type="${type}" autocomplete="${ac}" autocapitalize="none" autocorrect="off" spellcheck="false" ${extra}></div>`;
   const email = field('aEmail', 'E-mail', 'email', 'username', `inputmode="email" required value="${esc(authUI.email)}"`);
-  const social = m === 'entrar' || m === 'criar';
-  const googleOn = !!p.google;
+  const tabs = m === 'entrar' || m === 'criar';
   return `
   <header>${rideBrand}</header>
   <section class="panel auth-panel">
     <h1>${titles[m]}</h1>
     <p class="muted" style="margin:0">${subs[m]}</p>
     ${!AuthStore.configured ? `<p class="auth-msg">Login ainda não configurado: falta a chave publishable do Supabase em auth-config.js.</p>` : ''}
-    ${social ? `
+    ${tabs ? `
     <div class="seg-ctl" role="radiogroup" aria-label="Entrar ou criar conta">
       <button type="button" role="radio" data-amode="entrar" aria-checked="${m === 'entrar'}" aria-pressed="${m === 'entrar'}">Entrar</button>
       <button type="button" role="radio" data-amode="criar" aria-checked="${m === 'criar'}" aria-pressed="${m === 'criar'}">Criar conta</button>
-    </div>
-    ${AuthStore.NATIVE ? `<button type="button" class="auth-apple block" id="aApple">${ICON_APPLE}Continuar com Apple</button>` : ''}
-    <button type="button" class="auth-google block" id="aGoogle" ${googleOn ? '' : 'disabled aria-disabled="true"'}>${ICON_GOOGLE}Continuar com Google${googleOn ? '' : ' <span class="soon">em breve</span>'}</button>
-    <div class="auth-or">ou com e-mail</div>` : ''}
+    </div>` : ''}
     <form id="authForm" novalidate>
       ${m === 'criar' ? field('aName', 'Nome (opcional)', 'text', 'name', 'autocapitalize="words"') : ''}
       ${m !== 'nova-senha' ? email : ''}
@@ -1622,17 +1609,8 @@ function authMsg(msg, ok = false) {
 }
 function setAuthBusy(on) {
   authUI.busy = on;
-  document.querySelectorAll('#app .auth-panel button').forEach(b => {
-    if (b.id === 'aGoogle' && !authUI.providers?.google) return;
-    b.disabled = on;
-  });
+  document.querySelectorAll('#app .auth-panel button').forEach(b => { b.disabled = on; });
   const s = $('#aSubmit'); if (s) s.setAttribute('aria-busy', on ? 'true' : 'false');
-}
-function updateGoogleBtn() {
-  const b = $('#aGoogle'); if (!b) return;
-  const on = !!authUI.providers?.google;
-  b.disabled = !on || authUI.busy;
-  b.innerHTML = `${ICON_GOOGLE}Continuar com Google${on ? '' : ' <span class="soon">em breve</span>'}`;
 }
 function bindAuth() {
   const app = $('#app');
@@ -1648,8 +1626,6 @@ function bindAuth() {
     authUI.mode = b.dataset.amode; authUI.msg = ''; authUI.ok = false;
     render(); window.scrollTo(0, 0);
   });
-  $('#aApple') && ($('#aApple').onclick = () => run(() => AuthStore.signInWithApple()));
-  $('#aGoogle') && ($('#aGoogle').onclick = () => run(() => AuthStore.signInWithGoogle()));
   $('#authForm').onsubmit = e => {
     e.preventDefault();
     const email = $('#aEmail')?.value || '', pass = $('#aPass')?.value || '';
@@ -1666,7 +1642,7 @@ function bindAuth() {
   };
 }
 function onAuthEvent(ev) {
-  if (ev && typeof ev === 'object' && ev.type === 'ERROR') {           // link de e-mail/Google com problema
+  if (ev && typeof ev === 'object' && ev.type === 'ERROR') {           // link de "Esqueci minha senha" com problema
     if (document.body.classList.contains('auth-mode')) authMsg(ev.error?.message || 'Não deu certo.');
     else toast(ev.error?.message || 'Não deu certo.');
     return;
@@ -1679,13 +1655,11 @@ function onAuthEvent(ev) {
 }
 function accountPanel() {
   const u = AuthStore.user; if (!u) return '';
-  const prov = { apple: 'Apple', google: 'Google', email: 'E-mail e senha' }[u.app_metadata?.provider] || '';
   const name = u.user_metadata?.full_name || '';
   return `<section class="panel">
     <h2>Conta</h2>
     <div class="row between"><span class="muted">Entrou como</span><strong style="overflow-wrap:anywhere;text-align:right">${esc(name || u.email || 'sua conta')}</strong></div>
     ${name && u.email ? `<div class="row between small"><span class="muted">E-mail</span><span style="overflow-wrap:anywhere;text-align:right">${esc(u.email)}</span></div>` : ''}
-    ${prov ? `<div class="row between small"><span class="muted">Forma de entrar</span><span>${prov}</span></div>` : ''}
     <p class="small muted" style="margin:0">Você continua conectado até tocar em Sair${AuthStore.NATIVE && AuthStore.secureStorage ? '. A sessão fica guardada no Keychain do iPhone' : ''}.</p>
     <button class="danger block" id="logout">Sair</button>
   </section>`;
@@ -1807,7 +1781,6 @@ function bind() {
 loadNativeInfo();
 // A sessão sai do Keychain sem internet; até lá a tela fica vazia (sem piscar o login).
 AuthStore.onChange(onAuthEvent);
-AuthStore.providers().then(p => { authUI.providers = p; updateGoogleBtn(); });
 AuthStore.init().then(render, render);
 render();
 if (S.active) {
