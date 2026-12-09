@@ -998,8 +998,14 @@ document.addEventListener('click', e => {
 // O histórico de viagens (S.trips) nunca vai para a Comunidade sozinho: só a viagem escolhida ao
 // publicar é copiada para o post.
 const CS = window.CommunityStore;
-const PROFILE_KEY = 'motokm:comunidade:perfil';          // perfil de teste em uso neste aparelho
-let comMe = (() => { try { return localStorage.getItem(PROFILE_KEY) || 'teste-a'; } catch (e) { return 'teste-a'; } })();
+// Quem publica: a conta logada (padrão). Piloto A e Piloto B ficam só na Área de testes (Ajustes).
+const PROFILE_KEY = 'motokm:comunidade:perfil';          // perfil de teste escolhido neste aparelho
+const AS_KEY = 'motokm:comunidade:como';                 // 'conta' ou 'teste'
+const lsRead = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+let comTest = lsRead(PROFILE_KEY, 'teste-a'), comAs = lsRead(AS_KEY, 'conta');
+const accId = () => AuthStore.user?.id ? 'conta:' + AuthStore.user.id : null;
+let comMe = comTest;
+function syncMe() { const a = accId(); comMe = comAs === 'conta' && a ? a : comTest; return comMe; }
 let com = { view: 'feed', other: null, draft: null };      // view: feed | novo | inbox | chat
 let comProfiles = [], comToken = 0;
 const IC = {
@@ -1009,10 +1015,25 @@ const IC = {
   msg: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
   send: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>'
 };
-const profOf = id => comProfiles.find(p => p.id === id) || { id, name: 'Perfil', color: '#8F99A3' };
+const profOf = id => { const p = comProfiles.find(x => x.id === id); return p ? (p.name ? p : { ...p, name: 'Perfil sem nome' }) : { id, name: 'Perfil', color: '#8F99A3' }; };
 const avatarHTML = (p, size = 36) => `<span class="avatar" style="--c:${esc(p.color || '#8F99A3')};width:${size}px;height:${size}px;font-size:${Math.round(size * 0.45)}px" aria-hidden="true">${esc((p.name || '?').replace(/^Piloto\s+/, '').slice(0, 1).toUpperCase())}</span>`;
 const nameHTML = p => `<strong>${esc(p.name)}</strong>${p.test ? '<span class="tag-test">teste</span>' : ''}`;
-function setMe(id) { comMe = id; try { localStorage.setItem(PROFILE_KEY, id); } catch (e) {} }
+function setMe(id) {
+  if (String(id).startsWith('conta:')) comAs = 'conta'; else { comAs = 'teste'; comTest = id; }
+  try { localStorage.setItem(AS_KEY, comAs); localStorage.setItem(PROFILE_KEY, comTest); } catch (e) {}
+  syncMe();
+}
+// Cópia local do perfil da conta, com o nome atual. Posts antigos da conta passam a mostrar o nome novo.
+// Posts locais antigos (dos perfis de teste) não são passados para a conta.
+async function syncAccountProfile() {
+  const a = accId(); if (!a) return;
+  if (!comProfiles.length) comProfiles = await CS.listProfiles();
+  const name = AuthStore.displayName, cur = comProfiles.find(p => p.id === a);
+  if (cur && cur.name === name) return;
+  await CS.upsertProfile({ id: a, userId: AuthStore.user.id, name, account: true, color: '#F4B740' });
+  comProfiles = await CS.listProfiles();
+}
+const meLabel = () => comAs === 'conta' && accId() ? `Sua conta${AuthStore.displayName ? ` (${AuthStore.displayName})` : ''}` : `${profOf(comTest).name} (teste)`;
 
 // Cópia da viagem que vai no post (rota reduzida para no máximo ~400 pontos).
 function tripSnapshot(t) {
@@ -1143,6 +1164,7 @@ function comHeader(title, back) {
 }
 async function viewComFeed() {
   const posts = await CS.listFeed({ viewerId: comMe });
+  posts.forEach(p => { p.author = profOf(p.authorId); });           // nome atual do autor (inclui o da conta)
   return `${comHeader('Comunidade')}
   <p class="com-local">Teste: publicações só neste aparelho</p>
   ${posts.length ? posts.map(p => postHTML(p)).join('')
@@ -1198,7 +1220,7 @@ async function viewComInbox() {
   <h1>Mensagens</h1>
   <section class="panel" style="gap:0">
     ${convs.length ? convs.map(c => `<button type="button" class="conv${c.unread ? ' unread' : ''}" data-chat="${esc(c.other.id)}">
-        ${avatarHTML(c.other, 44)}<span style="min-width:0">${nameHTML(c.other)}<div class="small muted prev">${c.last.fromId === comMe ? 'Você: ' : ''}${esc(c.last.text)}</div></span>
+        ${avatarHTML(profOf(c.other.id), 44)}<span style="min-width:0">${nameHTML(profOf(c.other.id))}<div class="small muted prev">${c.last.fromId === comMe ? 'Você: ' : ''}${esc(c.last.text)}</div></span>
         <span class="small muted" style="text-align:right">${ago(c.last.createdAt)}${c.unread ? `<br><span class="badge" style="position:static;display:inline-block">${c.unread}</span>` : ''}</span></button>`).join('')
       : '<div class="empty"><strong>Nenhuma conversa</strong><span class="small muted">Mande uma mensagem para outro perfil.</span></div>'}
   </section>
@@ -1225,7 +1247,8 @@ async function fillCommunity() {
   clearPostMaps();
   try {
     comProfiles = await CS.listProfiles();
-    if (!comProfiles.some(p => p.id === comMe)) setMe(comProfiles[0].id);
+    await syncAccountProfile(); syncMe();
+    if (!comProfiles.some(p => p.id === comMe)) setMe(accId() || comProfiles.find(p => p.test)?.id || comProfiles[0].id);
     if (com.view === 'chat' && (!com.other || com.other === comMe)) com.view = 'inbox';
     if (com.view === 'novo' && !com.draft) com.view = 'feed';
     const html = com.view === 'novo' ? viewComNew() : com.view === 'inbox' ? await viewComInbox() : com.view === 'chat' ? await viewComChat() : await viewComFeed();
@@ -1240,18 +1263,20 @@ async function fillCommunity() {
 }
 function comGo(view, extra = {}) { Object.assign(com, { view }, extra); fillCommunity(); window.scrollTo(0, 0); }
 async function updateComBadge() {
-  let n = 0; try { n = await CS.unreadCount(comMe); } catch (e) {}
+  let n = 0; try { n = await CS.unreadCount(syncMe()); } catch (e) {}
   const tb = document.querySelector('[data-tab="comunidade"]');
   if (tb) { tb.querySelector('.tab-dot')?.remove(); if (n) tb.insertAdjacentHTML('beforeend', '<span class="tab-dot" aria-hidden="true"></span>'); tb.setAttribute('aria-label', n ? `Comunidade, ${n} mensagens novas` : 'Comunidade'); }
   const b = $('#comUnread'); if (b) { b.hidden = !n; b.textContent = n; }
 }
 function profileSheet() {
-  sheet(`<h2>Perfil de teste</h2>
-    <span class="small muted">Use os dois perfis no mesmo iPhone para conferir os dois lados: publicar, curtir e conversar.</span>
-    ${comProfiles.map(p => `<button type="button" class="${p.id === comMe ? 'primary' : 'ghost'} block" data-me="${esc(p.id)}" style="justify-content:flex-start">${avatarHTML(p, 30)}${esc(p.name)} <span class="small" style="opacity:.75">@${esc(p.handle || p.id)} · teste</span>${p.id === comMe ? ' ✓' : ''}</button>`).join('')}
+  const acc = accId() && profOf(accId());
+  sheet(`<h2>Publicar como</h2>
+    <span class="small muted">Normalmente você publica com a sua conta. Piloto A e Piloto B são só para testar os dois lados (publicar, curtir e conversar) no mesmo iPhone.</span>
+    ${acc ? `<button type="button" class="${comMe === acc.id ? 'primary' : 'ghost'} block" data-me="${esc(acc.id)}" style="justify-content:flex-start">${avatarHTML(acc, 30)}Sua conta <span class="small" style="opacity:.75">· ${esc(acc.name)}</span>${comMe === acc.id ? ' ✓' : ''}</button>` : ''}
+    ${comProfiles.filter(p => p.test).map(p => `<button type="button" class="${p.id === comMe ? 'primary' : 'ghost'} block" data-me="${esc(p.id)}" style="justify-content:flex-start">${avatarHTML(p, 30)}${esc(p.name)} <span class="small" style="opacity:.75">@${esc(p.handle || p.id)} · teste</span>${p.id === comMe ? ' ✓' : ''}</button>`).join('')}
     <button type="button" class="linkbtn block" data-clear>Apagar posts, curtidas e mensagens de teste</button>`,
     (el, close) => {
-      el.querySelectorAll('[data-me]').forEach(b => b.onclick = () => { setMe(b.dataset.me); close(); if (com.view === 'novo') com.view = 'feed'; tab === 'comunidade' ? fillCommunity() : render(); toast(`Agora você é ${profOf(comMe).name}`); });
+      el.querySelectorAll('[data-me]').forEach(b => b.onclick = () => { setMe(b.dataset.me); close(); if (com.view === 'novo') com.view = 'feed'; tab === 'comunidade' ? fillCommunity() : render(); toast(`Publicando como ${meLabel()}`); });
       el.querySelector('[data-clear]').onclick = () => { close(); askConfirm('Apagar dados de teste?', 'Some com todos os posts, fotos, curtidas e mensagens da Comunidade deste aparelho. Viagens, recargas e ajustes não mudam.', 'Apagar',
         () => CS.clearAll().then(() => { com = { view: 'feed', other: null, draft: null }; tab === 'comunidade' ? fillCommunity() : render(); toast('Dados de teste apagados'); })); };
     });
@@ -1278,11 +1303,17 @@ function routeMapSheet(trip) {
     el.parentElement.onclick = e => { if (e.target === el.parentElement) done(); };
   });
 }
+// Conta sem nome: pede para completar o perfil antes de publicar (nunca usa o e-mail como nome).
+function needName() {
+  sheet(`<h2>Complete seu perfil</h2><p class="muted" style="margin:0">Escolha o nome que vai aparecer nas suas publicações. O e-mail não aparece.</p>
+    <button type="button" class="primary block" data-ok>Completar perfil</button><button type="button" class="ghost block" data-x>Agora não</button>`,
+    (el, close) => { el.querySelector('[data-x]').onclick = close; el.querySelector('[data-ok]').onclick = () => { close(); profileEditor(() => fillCommunity()); }; });
+}
 function bindCommunity(app) {
   const on = (sel, fn) => { const el = app.querySelector(sel); if (el) el.onclick = fn; };
   on('#comInbox', () => comGo('inbox'));
   on('#comBack', () => comGo(com.view === 'chat' ? 'inbox' : 'feed'));
-  on('#comNew', () => comGo('novo', { draft: { tripId: null, photo: null, photoSrc: null, caption: '', includeRoute: true } }));
+  on('#comNew', () => (comMe === accId() && !AuthStore.displayName) ? needName() : comGo('novo', { draft: { tripId: null, photo: null, photoSrc: null, caption: '', includeRoute: true } }));
   app.querySelectorAll('[data-photo]').forEach(img => CS.photoUrl(img.dataset.photo).then(u => { if (u) img.src = u; }).catch(() => {}));
   bindPostMedia(app); initPostMaps(app);
   // Curtir: muda na hora e depois confirma o total guardado.
@@ -1742,8 +1773,8 @@ function viewSettings() {
   </section>
   <section class="panel">
     <h2>Área de testes</h2>
-    <div class="row between"><span class="muted">Perfil da Comunidade</span><strong id="testProfile">${esc(profOf(comMe).name)}</strong></div>
-    <p class="small muted" style="margin:0">Use Piloto A e Piloto B no mesmo iPhone para testar publicar, curtir e conversar. Os posts de teste ficam só neste aparelho.</p>
+    <div class="row between"><span class="muted">Publicando como</span><strong id="testProfile" style="text-align:right">${esc(meLabel())}</strong></div>
+    <p class="small muted" style="margin:0">Na Comunidade você aparece com o nome da sua conta. Piloto A e Piloto B servem só para testar publicar, curtir e conversar no mesmo iPhone. Os posts de teste ficam só neste aparelho.</p>
     <button class="ghost block" id="testProfileBtn">Trocar perfil de teste</button>
   </section>
   <section class="panel">
@@ -1762,7 +1793,7 @@ function viewSettings() {
 /* ---------- Login ---------- */
 // Entrar uma vez e continuar conectado. Os dados do app (viagens, recargas, ajustes) continuam só no aparelho:
 // entrar, sair ou trocar de conta não apaga nada.
-const authUI = { mode: 'entrar', msg: '', ok: false, email: '', busy: false };
+const authUI = { mode: 'entrar', msg: '', ok: false, email: '', name: '', busy: false };
 
 // Mostra o login (ou nada, enquanto lê o Keychain) no lugar do app. Devolve true se tomou a tela.
 function renderAuthGate() {
@@ -1780,7 +1811,7 @@ function viewAuth() {
   const titles = { entrar: 'Entrar', criar: 'Criar conta', esqueci: 'Esqueci minha senha', 'nova-senha': 'Nova senha' };
   const subs = {
     entrar: 'Entre uma vez e continue conectado. Suas viagens, recargas e ajustes continuam salvos neste iPhone.',
-    criar: 'Crie sua conta com e-mail e senha. Você entra na hora, sem confirmar e-mail.',
+    criar: 'Crie sua conta com nome, e-mail e senha. Você entra na hora, sem confirmar e-mail.',
     esqueci: 'Digite o e-mail da conta. Mandamos um link para criar uma senha nova. Abra o link neste iPhone.',
     'nova-senha': 'Escolha a nova senha da sua conta.'
   };
@@ -1800,7 +1831,9 @@ function viewAuth() {
       <button type="button" role="radio" data-amode="criar" aria-checked="${m === 'criar'}" aria-pressed="${m === 'criar'}">Criar conta</button>
     </div>` : ''}
     <form id="authForm" novalidate>
-      ${m === 'criar' ? field('aName', 'Nome (opcional)', 'text', 'name', 'autocapitalize="words"') : ''}
+      ${m === 'criar' ? `<div class="field"><label class="label" for="aName">Nome</label>
+        <input id="aName" type="text" autocomplete="name" autocapitalize="words" maxlength="50" required value="${esc(authUI.name)}">
+        <span class="small muted">Aparece nas suas publicações da Comunidade. O e-mail não aparece.</span></div>` : ''}
       ${m !== 'nova-senha' ? email : ''}
       ${m === 'entrar' ? field('aPass', 'Senha', 'password', 'current-password', 'required') : ''}
       ${m === 'criar' || m === 'nova-senha' ? field('aPass', m === 'criar' ? 'Senha (mínimo 6 caracteres)' : 'Nova senha', 'password', 'new-password', 'required minlength="6"') : ''}
@@ -1833,6 +1866,7 @@ function bindAuth() {
   };
   app.querySelectorAll('[data-amode]').forEach(b => b.onclick = () => {
     authUI.email = $('#aEmail')?.value ?? authUI.email;
+    authUI.name = $('#aName')?.value ?? authUI.name;
     authUI.mode = b.dataset.amode; authUI.msg = ''; authUI.ok = false;
     render(); window.scrollTo(0, 0);
   });
@@ -1842,7 +1876,7 @@ function bindAuth() {
     if ($('#aEmail')) authUI.email = email;
     const m = authUI.mode;
     if (m === 'entrar') run(() => AuthStore.signIn(email, pass));
-    if (m === 'criar') run(() => AuthStore.signUp(email, pass, $('#aName')?.value));
+    if (m === 'criar') { authUI.name = $('#aName')?.value || ''; run(() => AuthStore.signUp(email, pass, authUI.name)); }
     if (m === 'esqueci') run(() => AuthStore.resetPassword(email),
       'Se houver uma conta com esse e-mail, enviamos o link. Abra o e-mail neste iPhone para criar a nova senha.');
     if (m === 'nova-senha') run(async () => {
@@ -1857,7 +1891,8 @@ function onAuthEvent(ev) {
     else toast(ev.error?.message || 'Não deu certo.');
     return;
   }
-  if (ev === 'SIGNED_IN') { tab = 'viagem'; authUI.mode = 'entrar'; authUI.msg = ''; authUI.ok = false; render(); window.scrollTo(0, 0); }
+  if (ev === 'SIGNED_IN') { tab = 'viagem'; authUI.mode = 'entrar'; authUI.msg = ''; authUI.ok = false; authUI.name = ''; render(); window.scrollTo(0, 0); }
+  if (ev === 'PROFILE_UPDATED') onProfileUpdated();
   if (ev === 'PASSWORD_RECOVERY') { authUI.mode = 'nova-senha'; authUI.msg = ''; render(); window.scrollTo(0, 0); }
   if (ev === 'SIGNED_OUT') { authUI.mode = 'entrar'; authUI.msg = ''; render(); window.scrollTo(0, 0); }
   if (ev === 'SESSION_EXPIRED') { authUI.mode = 'entrar'; authUI.msg = 'Sua sessão terminou. Entre de novo; seus dados continuam no iPhone.'; authUI.ok = false; render(); }
@@ -1865,14 +1900,53 @@ function onAuthEvent(ev) {
 }
 function accountPanel() {
   const u = AuthStore.user; if (!u) return '';
-  const name = u.user_metadata?.full_name || '';
-  return `<section class="panel">
+  const name = AuthStore.displayName;
+  return `<section class="panel" id="accountPanel">
     <h2>Conta</h2>
-    <div class="row between"><span class="muted">Entrou como</span><strong style="overflow-wrap:anywhere;text-align:right">${esc(name || u.email || 'sua conta')}</strong></div>
-    ${name && u.email ? `<div class="row between small"><span class="muted">E-mail</span><span style="overflow-wrap:anywhere;text-align:right">${esc(u.email)}</span></div>` : ''}
+    <div class="row between"><span class="muted">Nome</span><strong id="accName" style="overflow-wrap:anywhere;text-align:right">${name ? esc(name) : '<span class="muted" style="font-weight:500">Sem nome</span>'}</strong></div>
+    ${u.email ? `<div class="row between small"><span class="muted">E-mail</span><span style="overflow-wrap:anywhere;text-align:right">${esc(u.email)}</span></div>` : ''}
+    <p class="small muted" style="margin:0">${name ? 'Seu nome aparece nas suas publicações da Comunidade. O e-mail fica só aqui, para você.'
+      : 'Complete seu perfil com o nome que vai aparecer nas suas publicações. O e-mail não aparece para ninguém.'}</p>
+    <button class="${name ? 'ghost' : 'primary'} block" id="editProfile">${name ? 'Editar perfil' : 'Completar perfil'}</button>
     <p class="small muted" style="margin:0">Você continua conectado até tocar em Sair${AuthStore.NATIVE && AuthStore.secureStorage ? '. A sessão fica guardada no Keychain do iPhone' : ''}.</p>
     <button class="danger block" id="logout">Sair</button>
   </section>`;
+}
+// Editar (ou completar) o nome de exibição. Se o servidor recusar, o nome anterior continua.
+function profileEditor(after) {
+  const cur = AuthStore.displayName;
+  sheet(`<form id="pfForm" novalidate style="display:contents">
+    <h2>${cur ? 'Editar perfil' : 'Completar perfil'}</h2>
+    <span class="small muted">Este nome aparece nas suas publicações da Comunidade. Pode usar espaços e acentos.</span>
+    <div class="field"><label class="label" for="pfName">Nome</label>
+      <input id="pfName" type="text" autocomplete="name" autocapitalize="words" maxlength="50" value="${esc(cur)}"></div>
+    <p class="auth-msg" id="pfMsg" role="status" aria-live="polite"></p>
+    <button type="submit" class="primary block" id="pfSave">Salvar</button>
+    <button type="button" class="ghost block" data-x>Fechar</button></form>`, (el, close) => {
+    const inp = el.querySelector('#pfName'), msg = el.querySelector('#pfMsg'), btn = el.querySelector('#pfSave');
+    const say = (t, ok) => { msg.textContent = t; msg.classList.toggle('ok', !!ok); };
+    el.querySelector('[data-x]').onclick = close;
+    el.querySelector('#pfForm').onsubmit = e => {
+      e.preventDefault();
+      const v = AuthStore.normName(inp.value);
+      try { AuthStore.checkName(v); } catch (err) { say(err.message); inp.focus(); return; }
+      btn.disabled = true; btn.textContent = 'Salvando…'; say('');
+      AuthStore.saveProfile(v).then(() => {
+        inp.value = AuthStore.displayName;
+        say('Perfil salvo. Suas publicações já mostram o nome novo.', true); toast('Perfil salvo');
+        if (after) { close(); after(); }
+      }).catch(err => say(err?.message || 'Não deu para salvar. Seu nome não mudou.'))
+        .finally(() => { btn.disabled = false; btn.textContent = 'Salvar'; });
+    };
+    setTimeout(() => { if (!cur) inp.focus(); }, 50);
+  });
+}
+// O nome da conta mudou (salvo agora ou lido do servidor): atualiza Ajustes e a Comunidade.
+function onProfileUpdated() {
+  syncAccountProfile().catch(() => {}).then(() => {
+    if (tab === 'comunidade') fillCommunity();
+    else if (tab === 'ajustes' && !document.activeElement?.closest?.('#app input')) render();
+  });
 }
 
 /* ---------- Janelas ---------- */
@@ -1978,9 +2052,10 @@ function bind() {
   });
   if ($('#testProfileBtn')) {
     const loadProfiles = () => comProfiles.length ? Promise.resolve() : CS.listProfiles().then(ps => { comProfiles = ps; });
-    loadProfiles().then(() => { const t = $('#testProfile'); if (t) t.textContent = profOf(comMe).name; }).catch(() => {});
+    loadProfiles().then(syncAccountProfile).then(() => { syncMe(); const t = $('#testProfile'); if (t) t.textContent = meLabel(); }).catch(() => {});
     $('#testProfileBtn').onclick = () => loadProfiles().then(profileSheet).catch(() => toast('Não consegui abrir os perfis de teste'));
   }
+  $('#editProfile') && ($('#editProfile').onclick = () => profileEditor());
   $('#logout') && ($('#logout').onclick = () => askConfirm('Sair da conta?', 'Suas viagens, recargas e ajustes continuam salvos neste iPhone.', 'Sair',
     () => AuthStore.signOut().then(() => toast('Você saiu da conta'))));
   $('#copyVer') && ($('#copyVer').onclick = () => copyText(`Moto KM ${versionText()} · ${NATIVE ? 'app iPhone' : 'site (PWA)'} · ${navigator.userAgent}`));

@@ -8,12 +8,18 @@
  *    refresh token de vez (conta apagada, sessão encerrada, token revogado) ou se a pessoa tocar em "Sair".
  *  - Tokens nunca vão para o console nem para mensagens de erro.
  *
+ * Perfil público (nome de exibição): tabela public.profiles no Supabase, uma linha por conta (id = id do usuário).
+ *  - Lida e gravada com o token da própria pessoa; as regras (RLS, supabase/migrations) só deixam cada
+ *    um gravar a própria linha. O e-mail não vai para essa tabela: fica só na conta (área privada).
+ *  - O último nome salvo fica guardado no aparelho para aparecer sem internet.
+ *
  * As telas só usam window.AuthStore.
  */
 (function () {
   'use strict';
   const cfg = window.MOTOKM_AUTH_CONFIG || {};
   const BASE = String(cfg.url || '').replace(/\/+$/, '') + '/auth/v1';
+  const REST = String(cfg.url || '').replace(/\/+$/, '') + '/rest/v1';
   const KEY = String(cfg.publishableKey || '').trim();
   const CAP = window.Capacitor;
   const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
@@ -239,7 +245,9 @@
         const raw = await store.get('session');
         session = raw ? toSession(JSON.parse(raw)) : null;
       } catch (e) { session = null; }
+      if (session) await readCachedProfile();
       ready = true;
+      setTimeout(loadProfileQuiet, 0);
       schedule();
       // Renova em segundo plano: abrir o app nunca espera a internet.
       if (session && session.expires_at - now() <= REFRESH_BEFORE) refresh().catch(() => {});
@@ -265,6 +273,78 @@
     if (password != null && String(password).length < 6) throw fail('weak_password', MSG.weak_password);
   }
 
+  /* ---------- Perfil (nome de exibição) ---------- */
+  const NAME_MAX = 50;
+  // Nome como a pessoa digitou, com espaços repetidos juntados. Aceita acentos e espaços.
+  function normName(n) { return String(n ?? '').normalize('NFC').replace(/\s+/g, ' ').trim(); }
+  function checkName(n) {
+    if (!n) throw fail('name_required', 'Digite seu nome.');
+    if (n.length > NAME_MAX) throw fail('name_too_long', `Use até ${NAME_MAX} caracteres.`);
+    if (!/\p{L}/u.test(n)) throw fail('name_invalid', 'O nome precisa ter letras.');
+    if (/\S+@\S+\.\S+/.test(n)) throw fail('name_is_email', 'Use o seu nome, não o e-mail. Ele aparece para outras pessoas.');
+  }
+  let profile = null;                    // { id, display_name } da conta logada
+  const metaName = () => normName(session?.user?.user_metadata?.full_name || session?.user?.user_metadata?.display_name || '');
+  async function rest(path, { method = 'GET', body, prefer } = {}) {
+    await ensureFresh();
+    if (!session) throw fail('no_session', 'Entre na conta primeiro.');
+    const headers = { apikey: KEY, Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json', Accept: 'application/json', 'X-Client-Info': 'motokm-app' };
+    if (prefer) headers.Prefer = prefer;
+    let res;
+    try { res = await fetch(REST + path, { method, headers, body: body ? JSON.stringify(body) : undefined }); }
+    catch (e) { throw fail('network', 'Sem conexão com a internet. Seu nome não mudou; tente de novo.', { transient: true }); }
+    let data = null; try { const t = await res.text(); data = t ? JSON.parse(t) : null; } catch (e) {}
+    if (!res.ok) {
+      const code = String(data?.code || 'http_' + res.status);
+      const msg = code === '42501' || res.status === 403 ? 'Você só pode editar o seu próprio perfil.'
+        : code === 'PGRST205' || code === '42P01' || res.status === 404 ? 'O perfil ainda não está configurado no servidor. Seu nome não mudou.'
+        : res.status === 401 ? 'Sua sessão precisa ser renovada. Tente de novo.'
+        : res.status >= 500 || res.status === 429 ? 'O servidor não respondeu. Seu nome não mudou; tente de novo.'
+        : 'Não deu para salvar. Seu nome não mudou; tente de novo.';
+      throw fail(code, msg, { status: res.status, transient: res.status >= 500 || res.status === 429 });
+    }
+    return data;
+  }
+  async function cacheProfile(p) {
+    profile = p;
+    try { p ? await store.set('profile', JSON.stringify(p)) : await store.remove('profile'); } catch (e) {}
+  }
+  async function readCachedProfile() {
+    try { const p = JSON.parse(await store.get('profile') || 'null'); profile = p && p.id === session?.user?.id ? p : null; }
+    catch (e) { profile = null; }
+  }
+  // Busca o nome no servidor. Sem internet (ou antes de configurar a tabela) fica o que já estava guardado.
+  async function loadProfile() {
+    const uid = session?.user?.id; if (!uid) return null;
+    const rows = await rest(`/profiles?id=eq.${encodeURIComponent(uid)}&select=id,display_name`);
+    if (session?.user?.id !== uid) return null;
+    const row = Array.isArray(rows) ? rows[0] : null;
+    const before = profile?.display_name || '';
+    if (row) await cacheProfile({ id: uid, display_name: normName(row.display_name) || null });
+    if ((profile?.display_name || '') !== before) emit('PROFILE_UPDATED');
+    return profile;
+  }
+  // Grava o nome da conta logada. Se o servidor recusar, nada muda no aparelho (fica o nome anterior).
+  async function saveProfile(name) {
+    name = normName(name); checkName(name);
+    const uid = session?.user?.id; if (!uid) throw fail('no_session', 'Entre na conta primeiro.');
+    const rows = await rest('/profiles?on_conflict=id', { method: 'POST', body: [{ id: uid, display_name: name }],
+      prefer: 'resolution=merge-duplicates,return=representation' });
+    const row = Array.isArray(rows) ? rows.find(r => r.id === uid) : null;
+    if (!row) throw fail('42501', 'Você só pode editar o seu próprio perfil.');
+    if (session?.user?.id !== uid) return null;
+    await cacheProfile({ id: uid, display_name: normName(row.display_name) });
+    emit('PROFILE_UPDATED');
+    // Cópia nos dados da conta (privados), só para conveniência; o nome que vale é o do perfil.
+    AuthStore.updateUser({ data: { full_name: name } }).catch(() => {});
+    return profile;
+  }
+  const loadProfileQuiet = () => { if (session) loadProfile().catch(() => {}); };
+  listeners.add(ev => {
+    if (ev === 'SIGNED_IN') { profile = null; readCachedProfile().then(loadProfileQuiet); }
+    if (ev === 'SIGNED_OUT' || ev === 'SESSION_EXPIRED') { profile = null; store.remove('profile').catch(() => {}); }
+  });
+
   const AuthStore = {
     NATIVE,
     get configured() { return !!KEY; },
@@ -273,17 +353,25 @@
     get user() { return session?.user || null; },
     get secureStorage() { return secure; },
     get redirectUrl() { return redirectUrl(); },
+    // Nome de exibição da conta: o perfil salvo; enquanto não carrega, o nome dado no cadastro. Nunca o e-mail.
+    get displayName() { return normName(profile?.display_name) || metaName(); },
+    get profile() { return profile; },
+    normName, checkName,
+    loadProfile, saveProfile,
     init,
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
 
     async signUp(email, password, name) {
+      name = normName(name); checkName(name);
       email = normEmail(email); check(email, password);
-      const body = { email, password };
-      if (name) body.data = { full_name: String(name).trim() };
-      const d = await api('/signup', { body });
+      // O nome vai nos dados do cadastro; o gatilho do banco cria o perfil com ele.
+      const d = await api('/signup', { body: { email, password, data: { full_name: name, display_name: name } } });
       const s = toSession(d);
       if (!s) throw fail('email_not_confirmed', 'Conta criada, mas o Supabase pediu confirmação por e-mail. Desligue "Confirm email" e tente entrar.');
-      return setSession(s, 'SIGNED_IN');
+      await setSession(s, 'SIGNED_IN');
+      // Garante o perfil mesmo se o gatilho não existir; sem internet, fica para depois.
+      saveProfile(name).catch(() => {});
+      return s;
     },
     async signIn(email, password) {
       email = normEmail(email); check(email, null);

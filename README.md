@@ -23,11 +23,19 @@ Login com e-mail e senha. O app pede login uma vez e fica conectado (sessão no 
 - **Redirect URL** (Supabase → Authentication → URL Configuration → Redirect URLs): `br.motokm.app://auth/callback`. É para onde volta o link de "Esqueci minha senha" (abra o e-mail no mesmo iPhone).
 - O código: `auth-store.js` (sessão, tokens, chamadas ao Supabase) e o plugin nativo `ios/App/App/MotoAuthPlugin.swift` (Keychain).
 
+### Perfil (nome de exibição)
+
+Criar conta pede **Nome**, e-mail e senha; entrar pede só e-mail e senha. O nome fica na tabela `public.profiles` do Supabase (uma linha por conta, `id` = id do usuário) e aparece nas publicações da Comunidade. O e-mail não vai para essa tabela: aparece só em Ajustes → Conta. Em Ajustes → Conta: **Editar perfil** (ou **Completar perfil**, para contas criadas antes, sem nome).
+
+- **Uma vez, no Supabase:** SQL Editor → New query → cole `supabase/migrations/20261209000000_profiles.sql` → Run. Cria a tabela (ou reaproveita uma `profiles` que já exista), as regras de segurança (RLS: quem está logado lê os nomes; cada um cria e edita só o próprio perfil), o gatilho que cria o perfil junto com a conta e as linhas das contas que já existem. Pode rodar de novo sem problema.
+- **Conferir a segurança:** `supabase/tests/profiles_rls.sql`, com os e-mails de duas contas de teste. Roda dentro de uma transação desfeita no fim, sem gravar nada, e mostra OK/FALHOU para "A edita o próprio", "A não edita o de B", "A lê o nome de B" e "sem login não lê".
+- Antes de rodar o SQL, o app continua funcionando: o nome do cadastro fica nos dados da conta e aparece no app, mas "Editar perfil" avisa que o perfil ainda não está configurado no servidor.
+
 ## Comunidade (teste local)
 
-Na aba **Comunidade** dá para publicar um rolê (uma viagem do histórico, uma foto da galeria ou os dois), curtir e conversar por mensagem direta. Nesta etapa é só um teste: não há servidor nem conta. Tudo fica neste aparelho, e há dois perfis de demonstração (**Piloto A** e **Piloto B**, marcados como *teste*). O botão com o nome do perfil, no topo, troca entre eles para testar os dois lados no mesmo iPhone. As viagens só aparecem na Comunidade quando você escolhe publicá-las; o histórico continua separado.
+Na aba **Comunidade** dá para publicar um rolê (uma viagem do histórico, uma foto da galeria ou os dois), curtir e conversar por mensagem direta. Os posts ainda ficam só neste aparelho (não há servidor da Comunidade). Você publica com o **nome da sua conta**; se mudar o nome em Editar perfil, os seus posts antigos mostram o nome novo. Os perfis de demonstração **Piloto A** e **Piloto B** (marcados como *teste*) ficam só em Ajustes → Área de testes, para testar os dois lados no mesmo iPhone. Posts antigos desses perfis continuam deles: não passam para a sua conta. As viagens só aparecem na Comunidade quando você escolhe publicá-las; o histórico continua separado.
 
-Os dados da Comunidade ficam num IndexedDB próprio (`motokm-comunidade`), fora do backup e do "Apagar tudo" de Ajustes. Para limpar, use o seletor de perfil → *Apagar posts, curtidas e mensagens de teste*. As telas só falam com o `CommunityStore` (`community-store.js`); para ligar num banco de dados online, basta criar outra implementação com as mesmas funções.
+Os dados da Comunidade ficam num IndexedDB próprio (`motokm-comunidade`), fora do backup e do "Apagar tudo" de Ajustes. Para limpar, use Ajustes → Área de testes → Trocar perfil de teste → *Apagar posts, curtidas e mensagens de teste*. As telas só falam com o `CommunityStore` (`community-store.js`); para ligar num banco de dados online, basta criar outra implementação com as mesmas funções.
 
 O app nativo aqui usa o [Capacitor](https://capacitorjs.com) com o plugin `@capacitor-community/background-geolocation`, que liga o modo "localização em segundo plano" do iOS (a seta azul no topo da tela).
 

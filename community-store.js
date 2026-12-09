@@ -9,7 +9,10 @@
 // (por exemplo createRemoteCommunityStore com Supabase/Firebase) e trocar a linha no fim do
 // arquivo. As telas não mudam. O modelo já é o de um banco:
 //
-//   profiles  { id, name, handle, test, color }
+//   profiles  { id, name, handle, test, color }      perfis de teste (Piloto A e B, test: true)
+//             { id: 'conta:<id do usuário>', userId, name, account: true, color }
+//             cópia local do perfil da conta logada; o nome vem do Supabase (public.profiles) e é
+//             atualizado aqui quando muda, então os posts antigos dessa conta mostram o nome novo.
 //   posts     { id, authorId, caption, createdAt, photoId|null, trip|null }
 //             trip = cópia da viagem publicada { tripId, start, end, km, movingSec, maxKmh, route, breaks? }
 //             (o histórico continua separado: apagar uma viagem não apaga o post, e vice-versa)
@@ -73,6 +76,13 @@
       kind: 'local',
 
       async listProfiles() { return all(await open(), 'profiles'); },
+
+      // Guarda ou atualiza um perfil (usado para a conta logada). Os posts guardam só o id do autor.
+      async upsertProfile(p) {
+        if (!p?.id) throw new Error('Perfil sem id');
+        await tx(await open(), ['profiles'], 'readwrite', s => s.profiles.put(p));
+        return p;
+      },
 
       // Feed do mais novo para o mais antigo, já com autor e curtidas do ponto de vista de quem vê.
       async listFeed({ viewerId } = {}) {
