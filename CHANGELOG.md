@@ -7,6 +7,8 @@ Mudanças relevantes do Moto KM. A versão pública fica no `package.json` e seg
 Próxima release sugerida: **1.2.0** (funcionalidades novas, compatíveis com os dados de antes).
 
 ### Novo
+- Viagem: bateria também em texto ("2 de 5 tracinhos") na tela inicial, no rolê, no resumo, na recarga e na viagem manual. "Ver trajeto" no Último rolê abre o percurso com Início, Fim e trechos estimados, sem pedir localização.
+- Mapa: abre sem pedir localização. A localização só é pedida ao tocar em "Minha posição", "Avisar perigo aqui" ou ao iniciar o rolê; se estiver negada, o app oferece abrir os Ajustes do iPhone.
 - **Login** (Supabase) com e-mail e senha: criar conta (entra direto, sem confirmar e-mail), entrar e "Esqueci minha senha" com link que abre o app para criar a nova senha. A sessão fica no Keychain do iPhone e é restaurada sem internet antes de qualquer tela: fecha, reabre ou reinicia o iPhone e continua logado. Tokens renovados sozinhos; queda de internet não desloga. "Sair" em Ajustes → Conta. Viagens, recargas e ajustes continuam só no aparelho e não são apagados ao entrar ou sair.
 - Comunidade: o rolê aparece num quadro grande (4:5) com o trajeto sobre o mapa de ruas, início em verde, fim em vermelho e distância, tempo e média por cima. Post com foto e trajeto vira carrossel (deslize, contador 1/2 e pontinhos). Toque duplo curte com o coração na tela; toque no mapa abre o trajeto em tela cheia. Sem internet, aparece o desenho do trajeto.
 - **Comunidade** (teste local): feed com foto e/ou mapa do trajeto com a distância, publicar com prévia (viagem salva, foto da galeria ou os dois), curtir e descurtir, caixa de entrada e conversa direta. Dois perfis de demonstração (Piloto A e Piloto B, marcados como teste) com seletor para usar o mesmo iPhone como duas pessoas. Tudo fica só no aparelho, num armazenamento separado das viagens; o histórico só vai para o feed quando você publica.
@@ -17,6 +19,9 @@ Próxima release sugerida: **1.2.0** (funcionalidades novas, compatíveis com os
 - Autonomia de fábrica (40 km) em Ajustes e "Ainda dá para rodar" durante a viagem (#5).
 
 ### Corrigido
+- iPhone: o pedido de localização aparecia como "localhost" porque o Mapa usava o GPS da página web ao abrir. Agora usa o GPS nativo do app, e só quando a pessoa pede.
+- Telas Rodando e Rolê salvo no tema claro: números e rótulos ficavam claros sobre o fundo claro.
+- Rolê salvo: o percurso é enquadrado de novo depois que o mapa ganha o tamanho final, com Início e Fim à vista.
 - Mapa no tema escuro (Escuro, ou Sistema com o iPhone escuro): ruas, nomes e pontos de referência legíveis. O estilo escuro pronto da OpenFreeMap deixava as ruas quase da cor do fundo e não tinha pontos de referência; agora o mapa claro é recolorido no app. Controles e balões do mapa no grafite, e trocar o tema com a aba Mapa aberta muda o estilo sem perder o zoom.
 - Mapa: a linha do trajeto ganha contorno escuro, para aparecer sobre qualquer rua. Viagens novas mostram as interrupções: depois de uma pausa a linha recomeça sem ligar os pontos, e o trecho sem GPS (somado em linha reta) aparece tracejado.
 - Viagem em andamento volta com os pontos já gravados se o app for fechado, e é salva uma vez só (#6).

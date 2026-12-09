@@ -139,6 +139,8 @@ nav button[aria-current="page"]::after{content:"";position:absolute;bottom:4px;w
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);
   padding:10px 16px;border-radius:10px;font-weight:600;z-index:30;max-width:90vw;text-align:center}
 .empty{text-align:center;padding:24px 8px;display:flex;flex-direction:column;gap:8px;align-items:center}
+.batt-txt{font-size:14px;font-weight:600;color:var(--muted);margin-top:-4px}
+.hero .batt-txt{color:inherit;opacity:.8}
 .note{font-size:13px;color:var(--muted);border-left:3px solid var(--accent);padding-left:10px}
 
 /* Painel escuro de destaque (início, viagem e resumo): grafite nos dois temas */
@@ -195,6 +197,8 @@ button.warn{background:var(--haz);color:var(--haz-ink)}
 /* Mapa no tema escuro: controles e balões no grafite do app. Se cair no mapa simples (sem WebGL),
    os quadros do OpenStreetMap são escurecidos com filtro; o mapa vetorial já vem com estilo escuro próprio. */
 #map.map-dark{background:#14181D}
+button.map-me{min-height:36px;padding:6px 12px 6px 9px;gap:6px;font-size:14px;border-radius:10px;background:var(--panel);color:var(--fg);border:1px solid var(--line);box-shadow:0 1px 4px rgba(0,0,0,.18)}
+button.map-me svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .map-dark .leaflet-bar a{background:#1A1E23;color:#EDF0F2;border-bottom-color:#2A3038}
 .map-dark .leaflet-bar{border-color:rgba(255,255,255,.18)}
 .map-dark .leaflet-popup-content-wrapper,.map-dark .leaflet-popup-tip{background:#1A1E23;color:#EDF0F2}
@@ -242,6 +246,10 @@ nav button{position:relative}
 .post-stats .meta{font-size:13px;line-height:1.4;color:#C2CAD2;text-align:right}
 .post-stats .meta b{color:#F2F5F7;font-weight:600}
 .post-count{position:absolute;top:12px;right:12px;z-index:600;padding:3px 9px;border-radius:999px;background:rgba(10,12,14,.66);color:#fff;font-size:12px;font-weight:600;pointer-events:none}
+.route-sheet-map{position:relative;height:56vh;border-radius:12px;overflow:hidden;background:#14171B}
+.route-sheet-map .psvg{position:absolute;inset:0;width:100%;height:100%;padding:8%;z-index:450;pointer-events:none}
+.route-sheet-map .psvg path{fill:none;stroke:#B6F04A;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.leg-dot{display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25);margin-right:5px;vertical-align:-1px}
 .post-dots{display:flex;justify-content:center;gap:5px;padding:10px 0 0}
 .post-dots i{width:6px;height:6px;border-radius:50%;background:var(--line);transition:background .2s}
 .post-dots i.on{background:var(--accent-txt)}
@@ -298,6 +306,8 @@ textarea{font:400 16px/1.4 var(--body);color:var(--fg);background:var(--bg);bord
 .ride-layout h1,.ride-layout .num,.ride-layout .big,.ride-layout button.go,.ride-layout .done-badge{font-family:var(--ride-font);letter-spacing:-.025em}
 .ride-layout button.go{text-transform:none;font-weight:800}
 .ride-layout .ride-main{padding:0;border:0;background:transparent;box-shadow:none;gap:12px}
+/* Fundo transparente: texto e rótulos com as cores do tema (no claro, o texto claro do painel grafite sumia). */
+.ride-layout .ride-main{color:var(--fg);--hero-muted:var(--muted);--hero-line:var(--line)}
 .ride-layout .ride-main .ride-map-frame{margin:0}
 .ride-layout .ride-main .ride-map{height:clamp(225px,42svh,410px)}
 .ride-layout .ride-finished .ride-map{height:clamp(185px,33svh,320px)}
@@ -467,10 +477,14 @@ function batteryHTML(n, { picker = false, mini = false, name = '' } = {}) {
   const low = n != null && n <= 1 ? ' low' : '';
   return `<div class="battery${picker ? ' picker' : ''}${mini ? ' mini' : ''}${low}" ${picker ? `role="group" aria-label="Bateria"` : `aria-label="${n ?? '?'} de ${t} tracinhos"`}>${h}</div>`;
 }
+// Bateria também em texto ("2 de 5 tracinhos"), para quem não quer contar os tracinhos.
+function battTxt(n) { return n == null ? 'sem registro' : `${n} de ${S.settings.tracos} tracinhos`; }
+const battTxtHTML = (n, name = '') => `<span class="batt-txt"${name ? ` data-batt-txt="${name}"` : ''}>${battTxt(n)}</span>`;
 function bindPickers(root, onPick) {
   root.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => {
     const name = b.dataset.pick, v = +b.dataset.v;
     root.querySelectorAll(`[data-pick="${name}"]`).forEach(s => s.classList.toggle('on', +s.dataset.v <= v));
+    root.querySelectorAll(`[data-batt-txt="${name}"]`).forEach(t => t.textContent = battTxt(v));
     s_low(root, name, v);
     onPick(name, v);
   });
@@ -711,15 +725,35 @@ function checkHazards(pt) {
   }
 }
 
-// Onde estou agora (usa o GPS da viagem se estiver rodando).
+// Onde estou agora (usa o GPS da viagem se estiver rodando). Só é chamado quando a pessoa pede
+// (Minha posição, Avisar perigo). No app do iPhone usa o GPS nativo: a API web do WebView fazia o
+// iOS pedir a localização em nome de "localhost".
 function hereNow() {
   const A = S.active;
   if (A?.last && A.lastT && Date.now() - A.lastT < 60000) return Promise.resolve({ lat: A.last[0], lon: A.last[1], acc: A.acc });
+  if (BG) return nativeFix();
   return new Promise((ok, no) => {
     if (!('geolocation' in navigator)) return no(new Error('sem gps'));
     navigator.geolocation.getCurrentPosition(p => ok({ lat: p.coords.latitude, lon: p.coords.longitude, acc: Math.round(p.coords.accuracy) }),
-      no, { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 });
+      e => no(Object.assign(new Error('gps'), { denied: e?.code === 1 })), { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 });
   });
+}
+// Uma posição pelo GPS nativo: abre um observador só com o app aberto, pega o primeiro ponto e fecha.
+function nativeFix(ms = 15000) {
+  return new Promise((ok, no) => {
+    let id = null, done = false;
+    const end = (fn, v) => { if (done) return; done = true; clearTimeout(tm); if (id != null) BG.removeWatcher({ id }).catch(() => {}); fn(v); };
+    const tm = setTimeout(() => end(no, new Error('timeout')), ms);
+    BG.addWatcher({ requestPermissions: true, stale: true, distanceFilter: 0 }, (loc, err) => {
+      if (err) end(no, Object.assign(new Error('gps'), { denied: err.code === 'NOT_AUTHORIZED' }));
+      else if (loc) end(ok, { lat: loc.latitude, lon: loc.longitude, acc: Math.round(loc.accuracy || 0) });
+    }).then(w => { id = w; if (done) BG.removeWatcher({ id: w }).catch(() => {}); }).catch(e => end(no, e));
+  });
+}
+// Localização negada: explica e, no iPhone, leva para os Ajustes do app.
+function gpsDenied() {
+  if (!BG?.openSettings) { toast('Libere a localização para o Moto KM nos ajustes do aparelho'); return; }
+  askConfirm('Localização desligada', 'Para mostrar sua posição, libere a localização do Moto KM nos Ajustes do iPhone. Os trajetos salvos abrem sem isso.', 'Abrir Ajustes', () => BG.openSettings().catch(() => {}));
 }
 
 // Janela de aviso: um toque no tipo já salva (pensado para usar na moto).
@@ -732,7 +766,7 @@ function reportSheet(at) {
     (el, close) => {
       let pos = at || null;
       if (!pos) hereNow().then(p => { pos = p; const w = el.querySelector('#hzWhere'); if (w) w.textContent = `No seu local atual (±${p.acc} m)`; })
-        .catch(() => { const w = el.querySelector('#hzWhere'); if (w) w.textContent = 'Não achei o GPS. No mapa, segure o dedo no local para marcar.'; });
+        .catch(e => { const w = el.querySelector('#hzWhere'); if (w) w.textContent = e?.denied ? 'Localização desligada para o Moto KM. No mapa, segure o dedo no local para marcar.' : 'Não achei o GPS. No mapa, segure o dedo no local para marcar.'; });
       el.querySelector('[data-x]').onclick = close;
       el.querySelectorAll('[data-hz]').forEach(b => b.onclick = () => {
         if (!pos) { toast('Ainda procurando o GPS…'); return; }
@@ -901,14 +935,29 @@ function initMap() {
       const all = S.trips.flatMap(t => t.route || []).concat(hzActive().map(h => [h.lat, h.lon]));
       if (all.length) mapObj.fitBounds(all, { padding: [24, 24], maxZoom: 15 });
     }
-    hereNow().then(p => {
-      if (!mapObj) return;
-      L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: '<div class="me-dot"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false }).addTo(mapObj);
-      if (!bounds.length) mapObj.setView([p.lat, p.lon], 15);
-    }).catch(() => {});
+    // Sem pedir localização ao abrir: os trajetos salvos aparecem mesmo com a localização desligada.
+    const Me = L.Control.extend({ options: { position: 'topleft' }, onAdd() {
+      const b = L.DomUtil.create('button', 'map-me');
+      b.type = 'button'; b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/><circle cx="12" cy="12" r="2"/></svg><span>Minha posição</span>';
+      L.DomEvent.disableClickPropagation(b);
+      b.onclick = () => showMyPosition(b);
+      return b;
+    } });
+    new Me().addTo(mapObj);
   }).catch(() => {
     if (document.body.contains(box)) box.outerHTML = '<div class="map-msg muted">Sem internet para carregar o mapa. Os avisos continuam funcionando e aparecem aqui quando a conexão voltar.</div>';
   });
+}
+let meMarker = null;
+function showMyPosition(btn) {
+  if (btn) { btn.disabled = true; btn.querySelector('span').textContent = 'Procurando…'; }
+  hereNow().then(p => {
+    if (!mapObj) return;
+    meMarker?.remove();
+    meMarker = L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: '<div class="me-dot"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false }).addTo(mapObj);
+    mapObj.setView([p.lat, p.lon], Math.max(mapObj.getZoom(), 15));
+  }).catch(e => { if (e?.denied) gpsDenied(); else toast('Não achei o GPS agora. Tente de novo em local aberto.'); })
+    .finally(() => { if (btn?.isConnected) { btn.disabled = false; btn.querySelector('span').textContent = 'Minha posição'; } });
 }
 // Botões dentro dos balões do mapa e da lista.
 document.addEventListener('click', e => {
@@ -1178,18 +1227,24 @@ function profileSheet() {
     });
 }
 function routeMapSheet(trip) {
-  sheet(`<div class="row between"><h2>${fmt(trip.km, 2)} km</h2><button class="ghost" data-x style="min-height:40px">Fechar</button></div>
-    <div id="postMap" style="height:56vh;border-radius:12px;overflow:hidden;background:var(--seg-off)"></div>`, (el, close) => {
+  const secs = trip.movingSec || (trip.end && trip.start ? tripSec(trip) : 0);
+  sheet(`<div class="row between"><div><h2>${fmt(trip.km, 2)} km</h2><span class="small muted">${dia(trip.start)} · ${hora(trip.start)}${secs ? ` · ${durMin(secs)}` : ''}</span></div>
+      <button class="ghost" data-x style="min-height:40px">Fechar</button></div>
+    <div id="postMap" class="route-sheet-map">${routeSVG(trip.route, trip.breaks).replace('<svg ', '<svg class="psvg" ')}</div>
+    <div class="row small muted" style="gap:14px"><span><i class="leg-dot" style="background:#22C55E"></i>Início</span><span><i class="leg-dot" style="background:#EF4444"></i>Fim</span>${trip.breaks?.some(b => b[1] === 'gps') ? '<span>┄ trecho estimado</span>' : ''}</div>`, (el, close) => {
     let m = null; const done = () => { try { m?.remove(); } catch (e) {} close(); };
     el.querySelector('[data-x]').onclick = done;
     loadLeaflet().then(() => {
       const box = el.querySelector('#postMap'); if (!box || !document.body.contains(box)) return;
       box.classList.toggle('map-dark', isDark());
       m = L.map(box, { attributionControl: true, zoomSnap: 0.25 });
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
+      // O desenho do trajeto fica por baixo até as ruas carregarem (sem internet, continua visível).
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' })
+        .on('load', () => box.querySelector('.psvg')?.remove()).addTo(m);
       addTripLayers(m, trip, 28);
       setTimeout(() => { if (!m) return; m.invalidateSize(); m.fitBounds(L.latLngBounds(trip.route), { padding: [28, 28], maxZoom: 16 }); }, 250);
-    }).catch(() => { const b = el.querySelector('#postMap'); if (b) b.outerHTML = '<p class="muted">Sem internet para carregar o mapa.</p>'; });
+    }).catch(() => {});                                   // sem o mapa: fica o desenho do trajeto
+    el.parentElement.onclick = e => { if (e.target === el.parentElement) done(); };
   });
 }
 function bindCommunity(app) {
@@ -1272,7 +1327,7 @@ function render() {
   rideMap?.map.remove(); rideMap = null;
   clearPostMaps();
   applyTheme();
-  if (mapObj) { mapObj.remove(); mapObj = null; mapGl = null; mapLines = []; }
+  if (mapObj) { mapObj.remove(); mapObj = null; mapGl = null; mapLines = []; meMarker = null; }
   if (renderAuthGate()) return;
   renderTabs();
   const app = $('#app');
@@ -1296,7 +1351,9 @@ function lastRideHTML(t) {
       <span class="small muted">${dia(t.start)} · ${hora(t.start)}</span></div>
     <div class="row between small"><span class="muted">${durMin(tripSec(t))}</span>
       <span class="batt-flow">${batteryHTML(t.dashStart, { mini: true })}<span class="muted" aria-label="para">→</span>${batteryHTML(t.dashEnd, { mini: true })}</span></div>
-  </div></div>`;
+    ${t.dashStart != null ? `<div class="small muted">Bateria: ${t.dashStart} → ${battTxt(t.dashEnd)}</div>` : ''}
+  </div></div>
+  ${t.route?.length > 1 ? `<button type="button" class="ghost block" id="lastRoute" data-trip-route="${t.id}">Ver trajeto</button>` : ''}`;
 }
 function viewStart() {
   const st = stats(S.trips), today = stats(inPeriod(S.trips, startOfDay(Date.now())));
@@ -1307,6 +1364,7 @@ function viewStart() {
     <span class="label">Bateria inicial</span>
     <span class="small muted" style="margin-top:-8px">Marque os tracinhos que o painel mostra agora</span>
     ${batteryHTML(last?.dashEnd ?? S.settings.tracos, { picker: true, name: 'ini' })}
+    ${battTxtHTML(last?.dashEnd ?? S.settings.tracos, 'ini')}
     <button class="primary block go" id="go">Bora rodar</button>
     <div class="grid2">
       <div class="stat"><span class="label">Hoje</span><span class="num">${fmt(today.km, 1)}<span class="unit">km</span></span></div>
@@ -1375,8 +1433,9 @@ function initRideMap(trip, live) {
       map.on('dragstart', () => { rideMap.follow = false; });
       recenter.onclick = () => { rideMap.follow = true; if (rideMap.last) map.setView(rideMap.last, 16); };
     } else {
-      const route = trip.route;
-      map.fitBounds(route, { padding: [44, 38], maxZoom: 16 });
+      const route = trip.route, frame = () => map.fitBounds(route, { paddingTopLeft: [56, 48], paddingBottomRight: [56, 40], maxZoom: 16 });
+      frame();
+      setTimeout(() => { if (rideMap?.map === map && box.isConnected) { map.invalidateSize(); frame(); } }, 300);
       const markers = route.length === 1 ? [[route[0], 'Início e fim']] : [[route[0], 'Início'], [route[route.length - 1], 'Fim']];
       markers.forEach(([pt, label]) => L.marker(pt, {
         icon: L.divIcon({ className: 'ride-pin', iconSize: [28, 28], iconAnchor: [14, 26],
@@ -1405,6 +1464,7 @@ function viewSummary(t) {
   <section class="panel" style="gap:10px">
     <div class="row between"><span class="row ride-battery">${batteryHTML(t.dashEnd, { mini: true })}<strong>Bateria</strong></span>
       <span class="small">${used > 0 ? `${used} ${used === 1 ? 'tracinho usado' : 'tracinhos usados'}` : 'Sem consumo medido'}</span></div>
+    ${t.dashEnd != null ? `<div class="row between small"><span class="muted">Chegou com</span><strong>${battTxt(t.dashEnd)}</strong></div>` : ''}
     <div class="row between small"><span class="muted">Consumo estimado</span>
       <strong>${wh ? `${used} ${used > 1 ? 'tracinhos' : 'tracinho'} · ~${fmt(wh / 1000, 2)} kWh` : 'dados insuficientes'}</strong></div>
     ${wh ? '' : '<p class="note" style="margin:0">Os tracinhos não baixaram nesta viagem. O consumo aparece quando a bateria cair pelo menos um tracinho.</p>'}
@@ -1432,7 +1492,7 @@ function viewLive() {
   </section>
   <section class="panel" style="gap:10px">
     <div class="row between small"><span class="muted">Velocidade máxima</span><strong><span id="lmax">0</span> km/h</strong></div>
-    <div class="row between small"><span class="muted">Saiu com</span>${batteryHTML(S.active.dashStart, { mini: true })}</div>
+    <div class="row between small"><span class="muted">Saiu com</span><span class="row" style="gap:8px">${battTxtHTML(S.active.dashStart)}${batteryHTML(S.active.dashStart, { mini: true })}</span></div>
     <div class="row between small" id="restWrap"><span class="muted">Ainda dá para rodar${autonomia().real ? '' : ' · fábrica'}</span><strong id="lrest">–</strong></div>
   </section>
   ${P ? '' : '<button class="warn block" id="report">⚠ Perigo</button>'}
@@ -1581,6 +1641,7 @@ function viewCharges() {
     <h2>Registrar recarga</h2>
     <span class="small muted">Com quantos tracinhos estava quando ligou na tomada?</span>
     ${batteryHTML(1, { picker: true, name: 'chg' })}
+    ${battTxtHTML(1, 'chg')}
     <div class="field"><label class="label" for="chgHours">Horas na tomada (opcional)</label>
       <input id="chgHours" type="number" inputmode="decimal" min="0" step="0.5" placeholder="Ex.: 5"></div>
     <button class="primary block" id="addChg">Salvar recarga</button>
@@ -1748,7 +1809,7 @@ function onAuthEvent(ev) {
     else toast(ev.error?.message || 'Não deu certo.');
     return;
   }
-  if (ev === 'SIGNED_IN') { authUI.mode = 'entrar'; authUI.msg = ''; authUI.ok = false; render(); window.scrollTo(0, 0); }
+  if (ev === 'SIGNED_IN') { tab = 'viagem'; authUI.mode = 'entrar'; authUI.msg = ''; authUI.ok = false; render(); window.scrollTo(0, 0); }
   if (ev === 'PASSWORD_RECOVERY') { authUI.mode = 'nova-senha'; authUI.msg = ''; render(); window.scrollTo(0, 0); }
   if (ev === 'SIGNED_OUT') { authUI.mode = 'entrar'; authUI.msg = ''; render(); window.scrollTo(0, 0); }
   if (ev === 'SESSION_EXPIRED') { authUI.mode = 'entrar'; authUI.msg = 'Sua sessão terminou. Entre de novo; seus dados continuam no iPhone.'; authUI.ok = false; render(); }
@@ -1790,13 +1851,14 @@ function bind() {
   $('#go') && ($('#go').onclick = () => startTrip(pick.ini));
   $('#end') && ($('#end').onclick = () => {
     if ($('#layer .sheet-bg')) return;             // já tem uma janela aberta
-    sheet(`<h2>Fim da viagem</h2><span class="muted">Quantos tracinhos sobraram?</span>${batteryHTML(S.active.dashStart, { picker: true, name: 'fim' })}
+    sheet(`<h2>Fim da viagem</h2><span class="muted">Quantos tracinhos sobraram?</span>${batteryHTML(S.active.dashStart, { picker: true, name: 'fim' })}${battTxtHTML(S.active.dashStart, 'fim')}
       <button class="primary block" data-ok>Salvar viagem</button><button class="ghost block" data-x>Continuar rodando</button>`,
       (el, close) => { let v = S.active.dashStart; bindPickers(el, (_, x) => v = x);
         el.querySelector('[data-x]').onclick = close; el.querySelector('[data-ok]').onclick = () => { close(); finishTrip(v); }; });
   });
   $('#report') && ($('#report').onclick = () => reportSheet(null));
   $('#pause') && ($('#pause').onclick = pauseTrip);
+  $('#lastRoute') && ($('#lastRoute').onclick = () => { const t = S.trips.find(x => x.id === +$('#lastRoute').dataset.tripRoute); if (t) routeMapSheet(t); });
   $('#closeSummary') && ($('#closeSummary').onclick = () => { summaryId = null; render(); window.scrollTo(0, 0); });
   $('#resume') && ($('#resume').onclick = resumeTrip);
   $('#allTrips') && ($('#allTrips').onclick = () => { mapFocus = null; render(); });
@@ -1823,8 +1885,8 @@ function bind() {
     sheet(`<h2>Viagem manual</h2>
       <div class="grid2"><div class="field"><label class="label" for="mDate">Data</label><input id="mDate" type="date" value="${hoje}"></div>
       <div class="field"><label class="label" for="mKm">Km</label><input id="mKm" type="number" inputmode="decimal" step="0.1" placeholder="Ex.: 12,5"></div></div>
-      <span class="label">Bateria na saída</span>${batteryHTML(S.settings.tracos, { picker: true, name: 'ms' })}
-      <span class="label">Bateria na chegada</span>${batteryHTML(S.settings.tracos, { picker: true, name: 'me' })}
+      <span class="label">Bateria na saída</span>${batteryHTML(S.settings.tracos, { picker: true, name: 'ms' })}${battTxtHTML(S.settings.tracos, 'ms')}
+      <span class="label">Bateria na chegada</span>${batteryHTML(S.settings.tracos, { picker: true, name: 'me' })}${battTxtHTML(S.settings.tracos, 'me')}
       <button class="primary block" data-ok>Salvar</button>`,
       (el, close) => { const v = { ms: S.settings.tracos, me: S.settings.tracos }; bindPickers(el, (n, x) => v[n] = x);
         el.querySelector('[data-ok]').onclick = () => {
