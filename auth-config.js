@@ -5,7 +5,7 @@
 window.MOTOKM_AUTH_CONFIG = {
   url: 'https://ilhptuculwotguszoiez.supabase.co',
   publishableKey: 'sb_publishable_VQh1B474FgCfv8kBb5kmfw_2HL_smgL',
-  // Endereço de retorno do app (Google e "Esqueci minha senha").
+  // Endereço de retorno do app (link de "Esqueci minha senha").
   // Precisa estar em Supabase → Authentication → URL Configuration → Redirect URLs.
   nativeRedirect: 'br.motokm.app://auth/callback'
 };

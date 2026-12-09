@@ -17,13 +17,11 @@ O mapa usa OpenFreeMap (grátis, sem chave) com dados do OpenStreetMap e precisa
 
 ## Login (Supabase)
 
-O app pede login uma vez e fica conectado (sessão no Keychain do iPhone, renovada sozinha; sem internet continua logado). Os dados do app continuam só no aparelho: entrar ou sair não apaga viagens, recargas nem ajustes.
+Login com e-mail e senha. O app pede login uma vez e fica conectado (sessão no Keychain do iPhone, renovada sozinha; sem internet continua logado). Os dados do app continuam só no aparelho: entrar ou sair não apaga viagens, recargas nem ajustes.
 
-- **Chave:** em `auth-config.js`, campo `publishableKey`, cole a chave *publishable* (`sb_publishable_...`) de Supabase → Project Settings → API Keys. Nunca a *secret*/service_role.
-- **Redirect URL** (Supabase → Authentication → URL Configuration → Redirect URLs): `br.motokm.app://auth/callback`. Usado pelo Google e pelo link de "Esqueci minha senha".
-- **Apple:** a capacidade *Sign in with Apple* está em `ios/App/App/App.entitlements`. Precisa de um Team da Apple Developer Program pago (o Team pessoal grátis não aceita essa capacidade).
-- **Google:** o botão fica "em breve" até o provedor Google ser ligado no Supabase; depois libera sozinho (o app lê `/auth/v1/settings`).
-- O código: `auth-store.js` (sessão, tokens, chamadas ao Supabase) e o plugin nativo `ios/App/App/MotoAuthPlugin.swift`.
+- **Chave:** em `auth-config.js`, campo `publishableKey`, vai a chave *publishable* (`sb_publishable_...`) de Supabase → Project Settings → API Keys. Nunca a *secret*/service_role.
+- **Redirect URL** (Supabase → Authentication → URL Configuration → Redirect URLs): `br.motokm.app://auth/callback`. É para onde volta o link de "Esqueci minha senha" (abra o e-mail no mesmo iPhone).
+- O código: `auth-store.js` (sessão, tokens, chamadas ao Supabase) e o plugin nativo `ios/App/App/MotoAuthPlugin.swift` (Keychain).
 
 ## Comunidade (teste local)
 

@@ -220,16 +220,36 @@ nav button{position:relative}
 .post-head{display:flex;align-items:center;gap:10px;padding:12px 12px 10px}
 .post-head .who{flex:1;min-width:0;line-height:1.25}
 .post-head .x{background:transparent;color:var(--muted);min-height:36px;padding:6px 10px;font-size:20px}
-.post-photo{display:block;width:100%;height:auto;max-height:560px;object-fit:cover;background:var(--seg-off)}
-.post-photo:not([src]){aspect-ratio:4/3}
-.post-route{position:relative;display:block;width:100%;padding:0;border-radius:0;background:#14171B;color:#F2F5F7;min-height:0;text-align:left}
-.post-photo + .post-route{border-top:1px solid #2C333B}
-.post-route svg{display:block;width:100%;height:auto;max-height:260px;aspect-ratio:52/36;padding:14px 18px 54px}
-.post-route svg path{fill:none;stroke:#B6F04A;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.post-route .km{position:absolute;left:14px;bottom:10px;font:700 40px/1 var(--display);font-variant-numeric:tabular-nums}
-.post-route .km small{font-size:15px;font-weight:600;margin-left:3px;color:#9AA4AE}
-.post-route .meta{position:absolute;right:14px;bottom:14px;font-size:12px;color:#9AA4AE;text-align:right}
-.post-route.no-route{padding:16px 14px 56px}
+.post-media{position:relative;isolation:isolate;aspect-ratio:4/5;overflow:hidden;background:#14171B;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.post-media.compact{aspect-ratio:auto;min-height:132px}
+.post-slides{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.post-slides::-webkit-scrollbar{display:none}
+.post-slide{position:relative;flex:0 0 100%;height:100%;scroll-snap-align:center;scroll-snap-stop:always}
+.post-photo{display:block;width:100%;height:100%;object-fit:cover;background:var(--seg-off)}
+.post-route{position:absolute;inset:0;background:#14171B;color:#F2F5F7;cursor:pointer}
+.post-route:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+.post-route .pmap{position:absolute;inset:0;background:#14171B}
+.post-route .psvg{position:absolute;inset:0;width:100%;height:100%;padding:10% 9% 30%;pointer-events:none}
+.post-route .psvg path{fill:none;stroke:#B6F04A;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.post-route.map-ready .psvg{display:none}
+.post-media .leaflet-control-attribution{font-size:9px;line-height:1.4;padding:1px 5px;background:rgba(255,255,255,.7);color:#333;border-radius:0 0 6px 0}
+.post-media .leaflet-control-attribution a{color:#333}
+.post-stats{position:absolute;left:0;right:0;bottom:0;z-index:500;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;
+  padding:56px 14px 12px;background:linear-gradient(rgba(10,12,14,0),rgba(10,12,14,.9));color:#F2F5F7;pointer-events:none}
+.post-media.compact .post-stats{position:static;padding:40px 14px 12px;background:none}
+.post-stats .km{font:700 46px/1 var(--display);font-variant-numeric:tabular-nums}
+.post-stats .km small{font-size:16px;font-weight:600;margin-left:3px;color:#C2CAD2}
+.post-stats .meta{font-size:13px;line-height:1.4;color:#C2CAD2;text-align:right}
+.post-stats .meta b{color:#F2F5F7;font-weight:600}
+.post-count{position:absolute;top:12px;right:12px;z-index:600;padding:3px 9px;border-radius:999px;background:rgba(10,12,14,.66);color:#fff;font-size:12px;font-weight:600;pointer-events:none}
+.post-dots{display:flex;justify-content:center;gap:5px;padding:10px 0 0}
+.post-dots i{width:6px;height:6px;border-radius:50%;background:var(--line);transition:background .2s}
+.post-dots i.on{background:var(--accent-txt)}
+.post-heart{position:absolute;left:50%;top:50%;z-index:700;width:96px;height:96px;margin:-48px 0 0 -48px;color:#fff;pointer-events:none;
+  filter:drop-shadow(0 4px 14px rgba(0,0,0,.45));animation:post-heart .9s ease-out forwards}
+.post-heart svg{width:100%;height:100%;fill:currentColor;stroke:none}
+@keyframes post-heart{0%{transform:scale(.2);opacity:0}15%{transform:scale(1.15);opacity:1}30%{transform:scale(.94)}45%{transform:scale(1)}80%{opacity:1}100%{transform:scale(1);opacity:0}}
+@media (prefers-reduced-motion:reduce){.post-heart{animation:none;opacity:0}}
 .post-acts{display:flex;align-items:center;gap:4px;padding:6px 6px 0}
 .post-acts button{background:transparent;min-height:44px;padding:8px 10px;font-size:15px;gap:6px;color:var(--fg)}
 .post-acts button.like[aria-pressed="true"]{color:var(--low)}
@@ -298,13 +318,6 @@ body.auth-mode main{padding-bottom:calc(32px + env(safe-area-inset-bottom,0px))}
 .auth-panel h1{font-size:32px}
 .auth-panel form{display:flex;flex-direction:column;gap:12px}
 button:disabled{opacity:.5;cursor:default}
-button.auth-apple{background:var(--fg);color:var(--bg)}
-button.auth-google{background:transparent;border:1px solid var(--line)}
-button.auth-apple svg,button.auth-google svg{width:20px;height:20px;flex:none}
-button.auth-apple svg{fill:currentColor}
-button.auth-google .soon{font-size:12px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 8px}
-.auth-or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px}
-.auth-or::before,.auth-or::after{content:"";flex:1;height:1px;background:var(--line)}
 button.link{background:transparent;min-height:40px;padding:6px;color:var(--accent-txt);font-weight:600;align-self:center}
 .auth-msg{margin:0;font-size:14px;font-weight:600;color:var(--low)}
 .auth-msg.ok{color:var(--ok)}
@@ -947,22 +960,101 @@ function shrinkPhoto(file) {
   });
 }
 
-function postRouteHTML(post) {
-  const t = post.trip; if (!t) return '';
+// Card do rolê no estilo de feed de fotos: quadro 4:5, trajeto sobre o mapa de ruas, números por cima,
+// carrossel quando tem foto e trajeto, toque duplo para curtir e toque no mapa para abrir em tela cheia.
+const postCache = new Map();            // posts desenhados, para o mapa e o toque saberem a viagem
+let feedMaps = [], postObs = null;
+function postStatsHTML(t) {
   const media = t.movingSec > 0 ? t.km / (t.movingSec / 3600) : null;
-  const meta = `${dia(t.start)}${t.movingSec ? ` · ${durMin(t.movingSec)}` : ''}${media ? `<br>média ${Math.round(media)} km/h` : ''}`;
-  const has = t.route?.length > 1;
-  return `<button type="button" class="post-route${has ? '' : ' no-route'}" ${has ? `data-route="${esc(post.id)}" aria-label="Ver trajeto de ${fmt(t.km, 2)} km no mapa"` : 'disabled'}>
-    ${has ? routeSVG(t.route).replace('viewBox="0 0 52 40"', 'viewBox="0 0 52 40" preserveAspectRatio="xMidYMid meet"') : '<span class="small" style="color:#9AA4AE">Viagem sem trajeto no mapa</span>'}
-    <span class="km">${fmt(t.km, 2)}<small>km</small></span><span class="meta">${meta}</span></button>`;
+  const meta = [t.movingSec ? `<b>${durMin(t.movingSec)}</b>` : '', media ? `<b>${Math.round(media)} km/h</b> de média` : '', dia(t.start)].filter(Boolean).join('<br>');
+  return `<div class="post-stats"><span class="km">${fmt(t.km, 2)}<small>km</small></span><span class="meta">${meta}</span></div>`;
 }
+function postMediaHTML(post) {
+  postCache.set(post.id, post);
+  const t = post.trip, id = esc(post.id), name = esc(post.author?.name || '');
+  const has = t?.route?.length > 1;
+  const photo = post.photoId ? `<img class="post-photo" data-photo="${esc(post.photoId)}" alt="Foto de ${name}">`
+    : post.photoSrc ? `<img class="post-photo" src="${post.photoSrc}" alt="Foto escolhida">` : '';
+  if (!photo && !t) return '';
+  if (!photo && !has) return `<div class="post-media compact" data-media="${id}">${postStatsHTML(t)}</div>`;
+  const slides = [];
+  if (photo) slides.push(photo + (t && !has ? postStatsHTML(t) : ''));
+  if (has) slides.push(`<div class="post-route" data-route="${id}" role="button" tabindex="0" aria-label="Abrir no mapa o trajeto de ${fmt(t.km, 2)} km">
+      <div class="pmap" data-pmap="${id}"></div>${routeSVG(t.route, t.breaks).replace('<svg ', '<svg class="psvg" preserveAspectRatio="xMidYMid meet" ')}${postStatsHTML(t)}</div>`);
+  const n = slides.length;
+  return `<div class="post-media" data-media="${id}">
+    ${n > 1 ? `<span class="post-count">1/${n}</span>` : ''}
+    <div class="post-slides">${slides.map(x => `<div class="post-slide">${x}</div>`).join('')}</div>
+  </div>${n > 1 ? `<div class="post-dots" aria-hidden="true">${slides.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div>` : ''}`;
+}
+// Trajeto, início (verde) e fim (vermelho) num mapa Leaflet. Usado no card e no mapa em tela cheia.
+function addTripLayers(m, trip, padBottom) {
+  drawRoute(trip.route, trip.breaks, { weight: 5, opacity: 1 }, false, m, null);
+  const r = trip.route, dot = (pt, fill) => L.circleMarker(pt, { radius: 7, color: '#FFFFFF', weight: 3, fillColor: fill, fillOpacity: 1, interactive: false }).addTo(m);
+  dot(r[0], '#22C55E'); dot(r[r.length - 1], '#EF4444');
+  m.fitBounds(L.latLngBounds(r), { paddingTopLeft: [28, 28], paddingBottomRight: [28, padBottom], maxZoom: 16, animate: false });
+}
+function createPostMap(el, trip) {
+  el.classList.toggle('map-dark', isDark());
+  const m = L.map(el, { zoomControl: false, attributionControl: false, dragging: false, touchZoom: false, doubleClickZoom: false,
+    scrollWheelZoom: false, boxZoom: false, keyboard: false, tap: false, zoomSnap: 0.25, fadeAnimation: false });
+  L.control.attribution({ position: 'topleft', prefix: false }).addAttribution('© OpenStreetMap').addTo(m);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 })
+    .on('load', () => el.closest('.post-route')?.classList.add('map-ready')).addTo(m);
+  addTripLayers(m, trip, 104);
+  feedMaps.push(m);
+}
+function clearPostMaps() {
+  postObs?.disconnect(); postObs = null;
+  feedMaps.forEach(m => { try { m.remove(); } catch (e) {} }); feedMaps = [];
+}
+// Só cria o mapa quando o card chega perto da tela (o feed pode ter muitos posts).
+function initPostMaps(root) {
+  const els = [...root.querySelectorAll('[data-pmap]:not([data-ready])')]; if (!els.length) return;
+  const start = el => {
+    el.dataset.ready = '1';
+    loadLeaflet().then(() => { const p = postCache.get(el.dataset.pmap); if (el.isConnected && p?.trip) createPostMap(el, p.trip); })
+      .catch(() => {});                                 // sem internet: fica o desenho do trajeto
+  };
+  if (!('IntersectionObserver' in window)) { els.forEach(start); return; }
+  postObs ||= new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { postObs.unobserve(e.target); start(e.target); } }), { rootMargin: '300px 0px' });
+  els.forEach(el => postObs.observe(el));
+}
+function bindPostMedia(root) {
+  root.querySelectorAll('[data-media]').forEach(md => {
+    let wait = null;
+    md.onclick = e => {
+      if (wait) { clearTimeout(wait); wait = null; heartTap(md); return; }   // segundo toque: curtir
+      const r = e.target.closest('[data-route]');
+      wait = setTimeout(() => { wait = null; if (r) openPostRoute(r.dataset.route); }, 260);
+    };
+    md.querySelectorAll('[data-route]').forEach(r => r.onkeydown = e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPostRoute(r.dataset.route); }
+    });
+    const sl = md.querySelector('.post-slides'), count = md.querySelector('.post-count'), dots = md.nextElementSibling?.classList.contains('post-dots') ? md.nextElementSibling : null;
+    if (sl && count) sl.addEventListener('scroll', () => {
+      const i = Math.round(sl.scrollLeft / Math.max(1, sl.clientWidth)), n = sl.children.length;
+      count.textContent = `${Math.min(n, i + 1)}/${n}`;
+      dots?.querySelectorAll('i').forEach((d, k) => d.classList.toggle('on', k === i));
+    }, { passive: true });
+  });
+}
+// Toque duplo: o coração aparece e curte (nunca descurte, como nos apps de fotos).
+function heartTap(md) {
+  const like = md.closest('.post')?.querySelector('[data-like]'); if (!like) return;
+  md.querySelector('.post-heart')?.remove();
+  md.insertAdjacentHTML('beforeend', `<span class="post-heart" aria-hidden="true">${IC.heart}</span>`);
+  setTimeout(() => md.querySelector('.post-heart')?.remove(), 950);
+  if (like.getAttribute('aria-pressed') !== 'true') like.click();
+}
+function openPostRoute(id) { const p = postCache.get(id); if (p?.trip?.route?.length > 1) routeMapSheet(p.trip); }
+
 function postHTML(post, { preview = false } = {}) {
   const a = post.author, mine = post.authorId === comMe;
   return `<article class="panel post" data-post="${esc(post.id)}">
     <div class="post-head">${avatarHTML(a)}<div class="who">${nameHTML(a)}<div class="small muted">${preview ? 'prévia' : ago(post.createdAt)}</div></div>
       ${mine && !preview ? `<button type="button" class="x" data-delpost="${esc(post.id)}" aria-label="Apagar post">×</button>` : ''}</div>
-    ${post.photoId ? `<img class="post-photo" data-photo="${esc(post.photoId)}" alt="Foto de ${esc(a.name)}">` : post.photoSrc ? `<img class="post-photo" src="${post.photoSrc}" alt="Foto escolhida">` : ''}
-    ${postRouteHTML(post)}
+    ${postMediaHTML(post)}
     <div class="post-acts">
       <button type="button" class="like" ${preview ? 'disabled' : `data-like="${esc(post.id)}"`} aria-pressed="${!!post.likedByMe}" aria-label="Curtir">${IC.heart}<span class="n">${post.likeCount || 0}</span></button>
       ${!mine && !preview ? `<button type="button" data-dm="${esc(post.authorId)}">${IC.msg}Mensagem</button>` : ''}
@@ -1051,6 +1143,7 @@ const bubbleHTML = m => `<div class="bub ${m.fromId === comMe ? 'me' : 'them'}">
 // Monta a tela da Comunidade (os dados chegam do armazenamento de forma assíncrona).
 async function fillCommunity() {
   const token = ++comToken, app = $('#app');
+  clearPostMaps();
   try {
     comProfiles = await CS.listProfiles();
     if (!comProfiles.some(p => p.id === comMe)) setMe(comProfiles[0].id);
@@ -1091,11 +1184,11 @@ function routeMapSheet(trip) {
     el.querySelector('[data-x]').onclick = done;
     loadLeaflet().then(() => {
       const box = el.querySelector('#postMap'); if (!box || !document.body.contains(box)) return;
-      m = L.map(box, { attributionControl: true });
+      box.classList.toggle('map-dark', isDark());
+      m = L.map(box, { attributionControl: true, zoomSnap: 0.25 });
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
-      L.polyline(trip.route, { color: '#1B1F24', weight: 8, opacity: .5 }).addTo(m);
-      const ln = L.polyline(trip.route, { color: '#9BDB2C', weight: 5 }).addTo(m);
-      m.fitBounds(ln.getBounds(), { padding: [20, 20] }); setTimeout(() => m?.invalidateSize(), 250);
+      addTripLayers(m, trip, 28);
+      setTimeout(() => { if (!m) return; m.invalidateSize(); m.fitBounds(L.latLngBounds(trip.route), { padding: [28, 28], maxZoom: 16 }); }, 250);
     }).catch(() => { const b = el.querySelector('#postMap'); if (b) b.outerHTML = '<p class="muted">Sem internet para carregar o mapa.</p>'; });
   });
 }
@@ -1106,9 +1199,7 @@ function bindCommunity(app) {
   on('#comBack', () => comGo(com.view === 'chat' ? 'inbox' : 'feed'));
   on('#comNew', () => comGo('novo', { draft: { tripId: null, photo: null, photoSrc: null, caption: '' } }));
   app.querySelectorAll('[data-photo]').forEach(img => CS.photoUrl(img.dataset.photo).then(u => { if (u) img.src = u; }).catch(() => {}));
-  app.querySelectorAll('[data-route]').forEach(b => b.onclick = async () => {
-    const p = (await CS.listFeed({ viewerId: comMe })).find(x => x.id === b.dataset.route); if (p?.trip) routeMapSheet(p.trip);
-  });
+  bindPostMedia(app); initPostMaps(app);
   // Curtir: muda na hora e depois confirma o total guardado.
   app.querySelectorAll('[data-like]').forEach(b => b.onclick = () => {
     const liked = b.getAttribute('aria-pressed') !== 'true', n = b.querySelector('.n'), before = +n.textContent;
@@ -1122,12 +1213,14 @@ function bindCommunity(app) {
     () => CS.deletePost(b.dataset.delpost, comMe).then(() => { fillCommunity(); toast('Post apagado'); }).catch(e => toast(e.message))));
 
   // Novo post
-  const d = com.draft, refresh = () => {
-    const pv = $('#comPreview'); if (pv) pv.innerHTML = draftPreview();
+  const d = com.draft, refresh = (onlyCaption) => {
+    const pv = $('#comPreview'), capEl = pv?.querySelector('.post-cap');
+    if (pv && onlyCaption && capEl) capEl.innerHTML = d.caption.trim() ? `<strong>${esc(profOf(comMe).name)}</strong> ${esc(d.caption.trim())}` : '';
+    else if (pv) { clearPostMaps(); pv.innerHTML = draftPreview(); bindPostMedia(pv); initPostMaps(pv); }
     const pb = $('#comPublish'); if (pb) pb.disabled = !(d.tripId || d.photo);
   };
   app.querySelectorAll('[name="comTrip"]').forEach(r => r.onchange = () => { d.tripId = r.value ? +r.value : null; refresh(); });
-  const cap = $('#comCaption'); if (cap) cap.oninput = () => { d.caption = cap.value; refresh(); };
+  const cap = $('#comCaption'); if (cap) cap.oninput = () => { d.caption = cap.value; refresh(true); };
   const ph = $('#comPhoto'); if (ph) ph.onchange = () => {
     const f = ph.files[0]; if (!f) return;
     shrinkPhoto(f).then(b => { if (d.photoSrc) URL.revokeObjectURL(d.photoSrc); d.photo = b; d.photoSrc = URL.createObjectURL(b); fillCommunity(); })
@@ -1177,6 +1270,7 @@ function renderTabs() {
 
 function render() {
   rideMap?.map.remove(); rideMap = null;
+  clearPostMaps();
   applyTheme();
   if (mapObj) { mapObj.remove(); mapObj = null; mapGl = null; mapLines = []; }
   if (renderAuthGate()) return;
@@ -1559,9 +1653,7 @@ function viewSettings() {
 /* ---------- Login ---------- */
 // Entrar uma vez e continuar conectado. Os dados do app (viagens, recargas, ajustes) continuam só no aparelho:
 // entrar, sair ou trocar de conta não apaga nada.
-const authUI = { mode: 'entrar', msg: '', ok: false, email: '', busy: false, providers: AuthStore.cachedProviders() };
-const ICON_APPLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.37 12.6c-.02-2.2 1.8-3.26 1.88-3.31-1.03-1.5-2.62-1.7-3.18-1.73-1.35-.14-2.64.8-3.33.8-.69 0-1.75-.78-2.88-.76-1.48.02-2.85.86-3.61 2.19-1.54 2.67-.39 6.62 1.11 8.79.73 1.06 1.6 2.25 2.75 2.2 1.1-.04 1.52-.71 2.85-.71 1.33 0 1.71.71 2.88.69 1.19-.02 1.94-1.08 2.66-2.14.84-1.23 1.19-2.42 1.21-2.48-.03-.01-2.32-.89-2.34-3.54ZM14.18 6.13c.61-.74 1.02-1.76.91-2.78-.88.04-1.94.59-2.57 1.32-.56.65-1.06 1.69-.93 2.69.98.08 1.98-.5 2.59-1.23Z"/></svg>';
-const ICON_GOOGLE = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+const authUI = { mode: 'entrar', msg: '', ok: false, email: '', busy: false };
 
 // Mostra o login (ou nada, enquanto lê o Keychain) no lugar do app. Devolve true se tomou a tela.
 function renderAuthGate() {
@@ -1575,7 +1667,7 @@ function renderAuthGate() {
   return true;
 }
 function viewAuth() {
-  const m = authUI.mode, p = authUI.providers || {};
+  const m = authUI.mode;
   const titles = { entrar: 'Entrar', criar: 'Criar conta', esqueci: 'Esqueci minha senha', 'nova-senha': 'Nova senha' };
   const subs = {
     entrar: 'Entre uma vez e continue conectado. Suas viagens, recargas e ajustes continuam salvos neste iPhone.',
@@ -1586,22 +1678,18 @@ function viewAuth() {
   const field = (id, label, type, ac, extra = '') => `<div class="field"><label class="label" for="${id}">${label}</label>
     <input id="${id}" type="${type}" autocomplete="${ac}" autocapitalize="none" autocorrect="off" spellcheck="false" ${extra}></div>`;
   const email = field('aEmail', 'E-mail', 'email', 'username', `inputmode="email" required value="${esc(authUI.email)}"`);
-  const social = m === 'entrar' || m === 'criar';
-  const googleOn = !!p.google;
+  const tabs = m === 'entrar' || m === 'criar';
   return `
   <header>${rideBrand}</header>
   <section class="panel auth-panel">
     <h1>${titles[m]}</h1>
     <p class="muted" style="margin:0">${subs[m]}</p>
     ${!AuthStore.configured ? `<p class="auth-msg">Login ainda não configurado: falta a chave publishable do Supabase em auth-config.js.</p>` : ''}
-    ${social ? `
+    ${tabs ? `
     <div class="seg-ctl" role="radiogroup" aria-label="Entrar ou criar conta">
       <button type="button" role="radio" data-amode="entrar" aria-checked="${m === 'entrar'}" aria-pressed="${m === 'entrar'}">Entrar</button>
       <button type="button" role="radio" data-amode="criar" aria-checked="${m === 'criar'}" aria-pressed="${m === 'criar'}">Criar conta</button>
-    </div>
-    ${AuthStore.NATIVE ? `<button type="button" class="auth-apple block" id="aApple">${ICON_APPLE}Continuar com Apple</button>` : ''}
-    <button type="button" class="auth-google block" id="aGoogle" ${googleOn ? '' : 'disabled aria-disabled="true"'}>${ICON_GOOGLE}Continuar com Google${googleOn ? '' : ' <span class="soon">em breve</span>'}</button>
-    <div class="auth-or">ou com e-mail</div>` : ''}
+    </div>` : ''}
     <form id="authForm" novalidate>
       ${m === 'criar' ? field('aName', 'Nome (opcional)', 'text', 'name', 'autocapitalize="words"') : ''}
       ${m !== 'nova-senha' ? email : ''}
@@ -1622,17 +1710,8 @@ function authMsg(msg, ok = false) {
 }
 function setAuthBusy(on) {
   authUI.busy = on;
-  document.querySelectorAll('#app .auth-panel button').forEach(b => {
-    if (b.id === 'aGoogle' && !authUI.providers?.google) return;
-    b.disabled = on;
-  });
+  document.querySelectorAll('#app .auth-panel button').forEach(b => { b.disabled = on; });
   const s = $('#aSubmit'); if (s) s.setAttribute('aria-busy', on ? 'true' : 'false');
-}
-function updateGoogleBtn() {
-  const b = $('#aGoogle'); if (!b) return;
-  const on = !!authUI.providers?.google;
-  b.disabled = !on || authUI.busy;
-  b.innerHTML = `${ICON_GOOGLE}Continuar com Google${on ? '' : ' <span class="soon">em breve</span>'}`;
 }
 function bindAuth() {
   const app = $('#app');
@@ -1648,8 +1727,6 @@ function bindAuth() {
     authUI.mode = b.dataset.amode; authUI.msg = ''; authUI.ok = false;
     render(); window.scrollTo(0, 0);
   });
-  $('#aApple') && ($('#aApple').onclick = () => run(() => AuthStore.signInWithApple()));
-  $('#aGoogle') && ($('#aGoogle').onclick = () => run(() => AuthStore.signInWithGoogle()));
   $('#authForm').onsubmit = e => {
     e.preventDefault();
     const email = $('#aEmail')?.value || '', pass = $('#aPass')?.value || '';
@@ -1666,7 +1743,7 @@ function bindAuth() {
   };
 }
 function onAuthEvent(ev) {
-  if (ev && typeof ev === 'object' && ev.type === 'ERROR') {           // link de e-mail/Google com problema
+  if (ev && typeof ev === 'object' && ev.type === 'ERROR') {           // link de "Esqueci minha senha" com problema
     if (document.body.classList.contains('auth-mode')) authMsg(ev.error?.message || 'Não deu certo.');
     else toast(ev.error?.message || 'Não deu certo.');
     return;
@@ -1679,13 +1756,11 @@ function onAuthEvent(ev) {
 }
 function accountPanel() {
   const u = AuthStore.user; if (!u) return '';
-  const prov = { apple: 'Apple', google: 'Google', email: 'E-mail e senha' }[u.app_metadata?.provider] || '';
   const name = u.user_metadata?.full_name || '';
   return `<section class="panel">
     <h2>Conta</h2>
     <div class="row between"><span class="muted">Entrou como</span><strong style="overflow-wrap:anywhere;text-align:right">${esc(name || u.email || 'sua conta')}</strong></div>
     ${name && u.email ? `<div class="row between small"><span class="muted">E-mail</span><span style="overflow-wrap:anywhere;text-align:right">${esc(u.email)}</span></div>` : ''}
-    ${prov ? `<div class="row between small"><span class="muted">Forma de entrar</span><span>${prov}</span></div>` : ''}
     <p class="small muted" style="margin:0">Você continua conectado até tocar em Sair${AuthStore.NATIVE && AuthStore.secureStorage ? '. A sessão fica guardada no Keychain do iPhone' : ''}.</p>
     <button class="danger block" id="logout">Sair</button>
   </section>`;
@@ -1807,7 +1882,6 @@ function bind() {
 loadNativeInfo();
 // A sessão sai do Keychain sem internet; até lá a tela fica vazia (sem piscar o login).
 AuthStore.onChange(onAuthEvent);
-AuthStore.providers().then(p => { authUI.providers = p; updateGoogleBtn(); });
 AuthStore.init().then(render, render);
 render();
 if (S.active) {
