@@ -4,7 +4,7 @@
 // Onde achar: Supabase → Project Settings → API Keys → Publishable key.
 window.MOTOKM_AUTH_CONFIG = {
   url: 'https://ilhptuculwotguszoiez.supabase.co',
-  publishableKey: '',          // ← cole aqui a chave sb_publishable_...
+  publishableKey: 'sb_publishable_VQh1B474FgCfv8kBb5kmfw_2HL_smgL',
   // Endereço de retorno do app (Google e "Esqueci minha senha").
   // Precisa estar em Supabase → Authentication → URL Configuration → Redirect URLs.
   nativeRedirect: 'br.motokm.app://auth/callback'
