@@ -112,6 +112,17 @@ input,select{font:500 16px var(--body);color:var(--fg);background:var(--bg);bord
 .trip svg path{fill:none;stroke:var(--route);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .trip .km{font-size:24px}
 .trip .x{background:transparent;color:var(--muted);min-height:36px;padding:6px 10px;font-size:20px}
+.trip .more{background:transparent;color:var(--muted);min-height:44px;width:44px;padding:0;border-radius:50%}
+.trip .more svg{width:20px;height:20px;fill:currentColor}
+.hero-num{display:flex;align-items:baseline;gap:6px}
+.hero-num .num{font-size:60px;line-height:.95}
+.hero-num .unit{font-size:20px;color:var(--muted);font-weight:500}
+.hero-sub{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--muted);font-size:15px}
+.hero-sub strong{color:var(--fg);font-weight:600}
+.est-box{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.est-box .num{font-size:22px}
+.est-src{font-size:14px;color:var(--muted)}
+.est-src b{color:var(--fg);font-weight:600}
 
 /* Abas */
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);display:flex;justify-content:center;
@@ -529,6 +540,14 @@ function chargeKwh(c) {
   const s = S.settings;
   if (c.hours) return c.hours * s.kwCarregador;
   return (s.tracos - (c.dashFrom ?? 0)) / s.tracos * s.volts * s.ah / 1000 / s.efic;
+}
+// Prévia da recarga antes de salvar: mesma conta de chargeKwh, dizendo de onde vem a estimativa.
+function chgEstHTML(dashFrom, hours) {
+  const s = S.settings, kwh = chargeKwh({ dashFrom, hours });
+  const src = hours
+    ? `Pelas <b>horas na tomada</b>: ${fmt(hours, 1)} h × ${fmt(s.kwCarregador * 1000, 0)} W do carregador.`
+    : `Pelos <b>tracinhos da bateria</b>: faltavam ${Math.max(0, s.tracos - dashFrom)} de ${s.tracos} para encher. Informe as horas para usar o tempo na tomada.`;
+  return `<span class="label">Estimativa desta recarga</span><span class="num">${fmt(kwh, 2)} kWh · ${brl(kwh * s.preco)}</span><span class="est-src">${src}</span>`;
 }
 function inPeriod(list, from) { return list.filter(x => (x.start ?? x.date) >= from); }
 function monthStart() { const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); return d.getTime(); }
@@ -1577,14 +1596,10 @@ function viewReport() {
   const trips = [...S.trips].sort((a, b) => b.start - a.start).slice(0, 40);
   return `
   <header class="row between"><h1>Relatório</h1><button class="ghost" id="copy" style="min-height:40px;padding:8px 14px;font-size:14px">Copiar resumo</button></header>
-  <section class="panel">
+  <section class="panel" id="repMonth">
     <span class="label">Este mês</span>
-    <div class="grid3">
-      <div class="stat"><span class="num">${fmt(mes.km, 1)}</span><span class="small muted">km</span></div>
-      <div class="stat"><span class="num">${mes.n}</span><span class="small muted">viagens</span></div>
-      <div class="stat"><span class="num">${dur(mes.sec)}</span><span class="small muted">rodando</span></div>
-    </div>
-    <div class="row between small"><span class="muted">Gasto com recargas no mês</span><span class="num" style="font-size:20px">${brl(custoMes)}</span></div>
+    <div class="hero-num"><span class="num">${fmt(mes.km, 1)}</span><span class="unit">km</span></div>
+    <div class="hero-sub"><span><strong>${mes.n}</strong> ${mes.n === 1 ? 'viagem' : 'viagens'}</span><span><strong>${dur(mes.sec)}</strong> rodando</span></div>
   </section>
   <section class="panel chart">
     <div class="row between"><h2>Quilômetros</h2>
@@ -1592,18 +1607,6 @@ function viewReport() {
         ${[['dias', 'Dias'], ['semanas', 'Semanas'], ['meses', 'Meses']].map(([k, n]) => `<button type="button" data-chart="${k}" aria-pressed="${chartMode === k}">${n}</button>`).join('')}
       </div></div>
     ${S.trips.length ? chartSVG() : '<div class="empty muted small">O gráfico aparece depois da primeira viagem.</div>'}
-  </section>
-  <section class="panel">
-    <h2>Consumo de bateria</h2>
-    ${all.kmPorTraco ? `
-    <div class="grid2">
-      <div class="stat"><span class="label">Cada tracinho</span><span class="num">${fmt(all.kmPorTraco, 1)}<span class="unit">km</span></span></div>
-      <div class="stat"><span class="label">Carga cheia</span><span class="num">${fmt(all.autonomia, 0)}<span class="unit">km</span></span></div>
-      <div class="stat"><span class="label">Consumo</span><span class="num">${fmt(all.whKm, 0)}<span class="unit">Wh/km</span></span></div>
-      <div class="stat"><span class="label">Custo por km</span><span class="num">${brl(all.custoKm)}</span></div>
-    </div>
-    <p class="note">Baseado em ${all.dash} tracinhos gastos. Cada tracinho é cerca de 20% da bateria, então a conta fica mais certa com o tempo.</p>`
-    : `<p class="small muted">Precisa gastar pelo menos 2 tracinhos registrados nas viagens pra calcular. Marque a bateria no começo e no fim de cada viagem.</p>`}
   </section>
   <section class="panel">
     <div class="row between"><h2>Viagens</h2><button class="ghost" id="manual" style="min-height:40px;padding:8px 14px;font-size:14px">+ Manual</button></div>
@@ -1615,9 +1618,22 @@ function viewReport() {
           <div class="small muted">${dia(t.start)} · ${hora(t.start)}${t.end && t.end - t.start >= 60000 ? ` → ${hora(t.end)}` : ''}${t.movingSec ? ` · ${durMin(t.movingSec)}` : ''}${t.maxKmh ? ` · máx ${Math.round(t.maxKmh)} km/h` : ''}</div>
           ${t.dashStart != null ? `<div class="row small muted" style="gap:6px">${batteryHTML(t.dashStart, { mini: true })}→${batteryHTML(t.dashEnd, { mini: true })}</div>` : ''}
         </div>
-        <button class="x" data-del="${t.id}" aria-label="Apagar viagem">×</button>
+        <button class="more" data-tripmenu="${t.id}" aria-label="Opções da viagem de ${dia(t.start)}">${IC.more}</button>
       </div>`).join('')}</div>`
     : `<div class="empty"><strong>Nenhuma viagem ainda</strong><span class="small muted">Vá na aba Viagem e toque em Iniciar viagem antes de sair.</span></div>`}
+  </section>
+  <section class="panel">
+    <h2>Consumo e custo</h2>
+    ${all.kmPorTraco ? `
+    <div class="grid2">
+      <div class="stat"><span class="label">Cada tracinho</span><span class="num">${fmt(all.kmPorTraco, 1)}<span class="unit">km</span></span></div>
+      <div class="stat"><span class="label">Carga cheia</span><span class="num">${fmt(all.autonomia, 0)}<span class="unit">km</span></span></div>
+      <div class="stat"><span class="label">Consumo</span><span class="num">${fmt(all.whKm, 0)}<span class="unit">Wh/km</span></span></div>
+      <div class="stat"><span class="label">Custo por km</span><span class="num">${brl(all.custoKm)}</span></div>
+    </div>
+    <p class="note">Baseado em ${all.dash} tracinhos gastos. Cada tracinho é cerca de 20% da bateria, então a conta fica mais certa com o tempo.</p>`
+    : `<p class="small muted">Precisa gastar pelo menos 2 tracinhos registrados nas viagens pra calcular. Marque a bateria no começo e no fim de cada viagem.</p>`}
+    <div class="row between small"><span class="muted">Gasto com recargas no mês</span><span class="num" style="font-size:20px">${brl(custoMes)}</span></div>
   </section>`;
 }
 
@@ -1650,11 +1666,13 @@ function viewCharges() {
   const kwhMes = mes.reduce((a, c) => a + chargeKwh(c), 0);
   return `
   <header><h1>Recargas</h1></header>
-  <section class="panel">
+  <section class="panel" id="chgMonth">
+    <span class="label">Este mês</span>
     <div class="grid2">
-      <div class="stat"><span class="label">Energia no mês</span><span class="num">${fmt(kwhMes, 2)}<span class="unit">kWh</span></span></div>
-      <div class="stat"><span class="label">Custo no mês</span><span class="num">${brl(kwhMes * S.settings.preco)}</span></div>
+      <div class="stat"><span class="small muted">Energia</span><div class="hero-num"><span class="num" style="font-size:44px">${fmt(kwhMes, 1)}</span><span class="unit">kWh</span></div></div>
+      <div class="stat"><span class="small muted">Custo</span><div class="hero-num"><span class="num" style="font-size:44px">${brl(kwhMes * S.settings.preco)}</span></div></div>
     </div>
+    <div class="hero-sub"><span><strong>${mes.length}</strong> ${mes.length === 1 ? 'recarga' : 'recargas'}</span><span>kWh a <strong>${brl(S.settings.preco)}</strong></span></div>
   </section>
   <section class="panel">
     <h2>Registrar recarga</h2>
@@ -1663,8 +1681,8 @@ function viewCharges() {
     ${battTxtHTML(1, 'chg')}
     <div class="field"><label class="label" for="chgHours">Horas na tomada (opcional)</label>
       <input id="chgHours" type="number" inputmode="decimal" min="0" step="0.5" placeholder="Ex.: 5"></div>
+    <div class="est-box" id="chgEst" aria-live="polite">${chgEstHTML(1, null)}</div>
     <button class="primary block" id="addChg">Salvar recarga</button>
-    <p class="note">Com as horas, o app usa a potência do carregador (${fmt(S.settings.kwCarregador * 1000, 0)} W). Sem as horas, estima pelos tracinhos que faltavam.</p>
   </section>
   <section class="panel">
     <h2>Histórico</h2>
@@ -1685,6 +1703,7 @@ function viewSettings() {
     <input id="${id}" data-set="${id}" type="number" inputmode="decimal" step="${step}" value="${val}">${hint ? `<span class="small muted">${hint}</span>` : ''}</div>`;
   return `
   <header><h1>Ajustes</h1></header>
+  ${accountPanel()}
   <section class="panel">
     <h2>Aparência</h2>
     <div class="seg-ctl" role="radiogroup" aria-label="Aparência">
@@ -1719,9 +1738,8 @@ function viewSettings() {
       <label class="btn" style="border:1px solid var(--line);background:transparent" for="imp">Restaurar</label>
     </div>
     <input id="imp" type="file" accept="application/json,.json" hidden>
-    <button class="danger block" id="wipe">Apagar tudo</button>
+    <p class="small muted" style="margin:0">Neste iPhone: ${S.trips.length} ${S.trips.length === 1 ? 'viagem' : 'viagens'} · ${S.charges.length} ${S.charges.length === 1 ? 'recarga' : 'recargas'}</p>
   </section>
-  ${accountPanel()}
   <section class="panel">
     <h2>Área de testes</h2>
     <div class="row between"><span class="muted">Perfil da Comunidade</span><strong id="testProfile">${esc(profOf(comMe).name)}</strong></div>
@@ -1733,7 +1751,12 @@ function viewSettings() {
     <div class="row between"><span class="muted">Versão${NATIVE ? ' (build)' : ''}</span><strong class="num" style="font-size:22px" id="ver">${versionText()}</strong></div>
     <button class="ghost block" id="copyVer">Copiar versão para relatar um problema</button>
   </section>
-  <p class="small muted" style="text-align:center">${S.trips.length} viagens · ${S.charges.length} recargas</p>`;
+  <section class="panel" id="dangerZone">
+    <h2>Apagar tudo</h2>
+    <p class="small muted" style="margin:0">Remove viagens, recargas e ajustes deste iPhone. Salve um backup antes; não tem como desfazer.</p>
+    <button class="danger block" id="wipe">Apagar tudo</button>
+  </section>
+  `;
 }
 
 /* ---------- Login ---------- */
@@ -1871,7 +1894,10 @@ let pick = {};
 function bind() {
   const app = $('#app');
   pick = { ini: S.trips[S.trips.length - 1]?.dashEnd ?? S.settings.tracos, chg: 1 };
-  bindPickers(app, (n, v) => pick[n] = v);
+  const chgHours = () => { const h = parseFloat(String($('#chgHours')?.value || '').replace(',', '.')); return h > 0 ? h : null; };
+  const updChgEst = () => { const b = $('#chgEst'); if (b) b.innerHTML = chgEstHTML(pick.chg, chgHours()); };
+  bindPickers(app, (n, v) => { pick[n] = v; if (n === 'chg') updChgEst(); });
+  $('#chgHours') && ($('#chgHours').oninput = updChgEst);
 
   $('#go') && ($('#go').onclick = () => startTrip(pick.ini));
   $('#end') && ($('#end').onclick = () => {
@@ -1900,8 +1926,19 @@ function bind() {
   }
 
   app.querySelectorAll('[data-chart]').forEach(b => b.onclick = () => { chartMode = b.dataset.chart; render(); });
-  app.querySelectorAll('[data-del]').forEach(b => b.onclick = () => askConfirm('Apagar viagem?', 'Ela sai do relatório e do hodômetro.', 'Apagar', () => {
-    S.trips = S.trips.filter(t => t.id !== +b.dataset.del); save(); render(); }));
+  // Cada viagem tem o seu menu "⋯": ver no mapa e apagar (sempre com confirmação).
+  app.querySelectorAll('[data-tripmenu]').forEach(b => b.onclick = () => {
+    const t = S.trips.find(x => x.id === +b.dataset.tripmenu); if (!t) return;
+    sheet(`<h2>Viagem de ${dia(t.start)}</h2><span class="small muted">${fmt(t.km, 2)} km · ${hora(t.start)}${t.manual ? ' · manual' : ''}</span>
+      ${t.route?.length > 1 ? '<button type="button" class="ghost block" data-see>Ver trajeto</button>' : ''}
+      <button type="button" class="danger block" data-del>Apagar viagem</button><button type="button" class="ghost block" data-x>Cancelar</button>`,
+      (el, close) => {
+        el.querySelector('[data-x]').onclick = close;
+        el.querySelector('[data-see]')?.addEventListener('click', () => { close(); routeMapSheet(t); });
+        el.querySelector('[data-del]').onclick = () => { close(); askConfirm('Apagar viagem?', 'Ela sai do relatório e do hodômetro.', 'Apagar', () => {
+          S.trips = S.trips.filter(x => x.id !== t.id); save(); render(); toast('Viagem apagada'); }); };
+      });
+  });
   app.querySelectorAll('[data-delc]').forEach(b => b.onclick = () => askConfirm('Apagar recarga?', 'Ela sai do custo do mês.', 'Apagar', () => {
     S.charges = S.charges.filter(c => c.id !== +b.dataset.delc); save(); render(); }));
 
@@ -1932,8 +1969,7 @@ function bind() {
   });
 
   $('#addChg') && ($('#addChg').onclick = () => {
-    const h = parseFloat(String($('#chgHours').value).replace(',', '.'));
-    S.charges.push({ id: Date.now(), date: Date.now(), dashFrom: pick.chg, hours: h > 0 ? h : null });
+    S.charges.push({ id: Date.now(), date: Date.now(), dashFrom: pick.chg, hours: chgHours() });
     save(); render(); toast('Recarga salva');
   });
 
